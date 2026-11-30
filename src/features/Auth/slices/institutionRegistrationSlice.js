@@ -400,6 +400,70 @@ export const fetchIndustryTypes = createAsyncThunk(
   },
 );
 
+export const fetchIndustryTypeVerticals = createAsyncThunk(
+  "institutionRegistration/fetchIndustryTypeVerticals",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.get("/industry-type-verticals");
+
+      if (response.data?.status === "success" && response.data?.data) {
+        return Array.isArray(response.data.data)
+          ? response.data.data
+          : response.data.data.lists || [];
+      }
+
+      if (Array.isArray(response.data)) {
+        return response.data;
+      }
+
+      if (response.data?.data && Array.isArray(response.data.data)) {
+        return response.data.data;
+      }
+
+      return [];
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to fetch industry type verticals"
+      );
+    }
+  }
+);
+
+export const fetchIndustryTypesByVerticalId = createAsyncThunk(
+  "institutionRegistration/fetchIndustryTypesByVerticalId",
+  async (verticalId, { rejectWithValue }) => {
+    try {
+      const response = await api.get(
+        `/industry-types-vertical-id/${verticalId}`
+      );
+
+      if (response.data?.status === "success" && response.data?.data) {
+        return Array.isArray(response.data.data)
+          ? response.data.data
+          : response.data.data.lists || [];
+      }
+
+      if (Array.isArray(response.data)) {
+        return response.data;
+      }
+
+      if (response.data?.data && Array.isArray(response.data.data)) {
+        return response.data.data;
+      }
+
+      return [];
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to fetch industry types by vertical"
+      );
+    }
+  }
+);
+
 export const fetchInstitutionTypes = createAsyncThunk(
   "institutionRegistration/fetchInstitutionTypes",
   async (_, { rejectWithValue }) => {
@@ -825,6 +889,7 @@ const initialState = {
     registered_address_street_2: "",
     registered_address_street_zip: "",
     date_incorporation: "",
+    industry_type_vertical: "",
     industry_type: "",
     country_of_registration: "",
     country_of_operation: "",
@@ -937,6 +1002,10 @@ const initialState = {
   naicsCodes: [],
   businessTypes: [],
   industryTypes: [],
+  industryTypeVerticals: [],
+  industryTypeVerticalsLoading: false,
+  filteredIndustryTypes: [],
+  industryTypesByVerticalLoading: false,
   genders: [],
   nationalities: [],
   countries: [],
@@ -1543,6 +1612,9 @@ const institutionRegistrationSlice = createSlice({
     setSelectedIndustry: (state, action) => {
       state.selectedIndustry = action.payload;
     },
+    clearFilteredIndustryTypes: (state) => {
+      state.filteredIndustryTypes = [];
+    },
     setInstitutionTypes: (state, action) => {
       state.institutionTypes = action.payload;
     },
@@ -1855,6 +1927,32 @@ const institutionRegistrationSlice = createSlice({
         state.industryTypes = [];
       })
 
+      // Industry Type Verticals
+      .addCase(fetchIndustryTypeVerticals.pending, (state) => {
+        state.industryTypeVerticalsLoading = true;
+      })
+      .addCase(fetchIndustryTypeVerticals.fulfilled, (state, action) => {
+        state.industryTypeVerticalsLoading = false;
+        state.industryTypeVerticals = action.payload;
+      })
+      .addCase(fetchIndustryTypeVerticals.rejected, (state) => {
+        state.industryTypeVerticalsLoading = false;
+        state.industryTypeVerticals = [];
+      })
+
+      // Industry Types by Vertical ID
+      .addCase(fetchIndustryTypesByVerticalId.pending, (state) => {
+        state.industryTypesByVerticalLoading = true;
+      })
+      .addCase(fetchIndustryTypesByVerticalId.fulfilled, (state, action) => {
+        state.industryTypesByVerticalLoading = false;
+        state.filteredIndustryTypes = action.payload;
+      })
+      .addCase(fetchIndustryTypesByVerticalId.rejected, (state) => {
+        state.industryTypesByVerticalLoading = false;
+        state.filteredIndustryTypes = [];
+      })
+
       // Institution Types
       .addCase(fetchInstitutionTypes.pending, (state) => {
         // optional loading state
@@ -2084,6 +2182,7 @@ export const {
   setSelectedCountry,
   setSelectedCurrency,
   setSelectedIndustry,
+  clearFilteredIndustryTypes,
   updateTotalOwnership,
   setIsOwner,
   togglePasswordVisibility,
@@ -2148,6 +2247,18 @@ export const selectBusinessTypes = (state) =>
 
 export const selectIndustryTypes = (state) =>
   state.institutionRegistration.industryTypes;
+
+export const selectIndustryTypeVerticals = (state) =>
+  state.institutionRegistration.industryTypeVerticals;
+
+export const selectIndustryTypeVerticalsLoading = (state) =>
+  state.institutionRegistration.industryTypeVerticalsLoading;
+
+export const selectFilteredIndustryTypes = (state) =>
+  state.institutionRegistration.filteredIndustryTypes;
+
+export const selectIndustryTypesByVerticalLoading = (state) =>
+  state.institutionRegistration.industryTypesByVerticalLoading;
 
 export const selectInstitutionTypes = (state) =>
   state.institutionRegistration.institutionTypes;

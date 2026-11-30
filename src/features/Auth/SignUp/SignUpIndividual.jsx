@@ -482,6 +482,11 @@ function SignUpIndividualContent() {
   const [purposeOfAccount, setPurposeOfAccount] = useState("");
   const [monthlyExpectedActivity, setMonthlyExpectedActivity] = useState("");
 
+  const [industryTypeVerticals, setIndustryTypeVerticals] = useState([]);
+  const [industryTypeVerticalsLoading, setIndustryTypeVerticalsLoading] = useState(false);
+  const [filteredIndustryTypes, setFilteredIndustryTypes] = useState([]);
+  const [industryTypesByVerticalLoading, setIndustryTypesByVerticalLoading] = useState(false);
+
   const emailVerification = useSelector(selectEmailVerification);
   const isEmailVerified = useSelector(selectIsEmailVerified);
   const showVerificationInput = useSelector(selectShowVerificationInput);
@@ -665,6 +670,7 @@ function SignUpIndividualContent() {
       customer_receiving_funds_countries: [],
       occupation: "",
       isco_code_id: "",
+      industry_type_vertical: "",
       industry_type: "",
       source_of_income_id: "",
       source_of_income_other: "",
@@ -938,6 +944,43 @@ function SignUpIndividualContent() {
   const handleIndustryTypeChange = (selectedOption) => {
     formik.setFieldValue("industry_type", selectedOption?.value ?? "");
   };
+  const handleIndustryTypeVerticalChange = async (selectedOption) => {
+    const verticalId = selectedOption?.value ?? "";
+    formik.setFieldValue("industry_type_vertical", verticalId);
+    formik.setFieldValue("industry_type", "");
+    setFilteredIndustryTypes([]);
+
+    if (!verticalId) {
+      return;
+    }
+
+    try {
+      setIndustryTypesByVerticalLoading(true);
+      const token = localStorage.getItem("bearertoken");
+      const res = await axios.get(
+        `${API_URL}/industry-types-vertical-id/${verticalId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (res.data?.data && Array.isArray(res.data.data)) {
+        setFilteredIndustryTypes(res.data.data);
+      } else if (Array.isArray(res.data)) {
+        setFilteredIndustryTypes(res.data);
+      } else {
+        setFilteredIndustryTypes([]);
+      }
+    } catch (error) {
+      console.error("Failed to fetch industry types by vertical:", error);
+      setFilteredIndustryTypes([]);
+    } finally {
+      setIndustryTypesByVerticalLoading(false);
+    }
+  };
 
   const handleSourceOfIncomeChange = (selectedOption) => {
     const selectedValue = selectedOption?.value ?? "";
@@ -1158,6 +1201,9 @@ function SignUpIndividualContent() {
         customer_receiving_funds_countries: values.customer_receiving_funds_countries,
         occupation: values.occupation ? Number(values.occupation) : "",
         isco_code_id: values.isco_code_id ? Number(values.isco_code_id) : "",
+        industry_type_vertical_id: values.industry_type_vertical
+          ? Number(values.industry_type_vertical)
+          : "",
         industry_type: values.industry_type ? Number(values.industry_type) : "",
         source_of_income_id:
           values.source_of_income_id === "other" || !values.source_of_income_id
@@ -1321,6 +1367,7 @@ function SignUpIndividualContent() {
         setTaxIdTypesLoading(true);
         setSourceOfIncomesLoading(true);
         setEmploymentStatusesLoading(true);
+        setIndustryTypeVerticalsLoading(true);
 
         const primaryFetches = [
           dispatch(fetchCountries()).unwrap().catch(() => []),
@@ -1407,6 +1454,22 @@ function SignUpIndividualContent() {
             })
             .catch(() => setTaxIdTypes([]))
             .finally(() => setTaxIdTypesLoading(false)),
+          axios
+            .get(`${API_URL}/industry-type-verticals`, {
+              headers: {
+                Authorization: `Bearer ${bearertoken}`,
+                "Content-Type": "application/json",
+              },
+            })
+            .then((res) => {
+              if (res.data?.data && Array.isArray(res.data.data)) {
+                setIndustryTypeVerticals(res.data.data);
+              } else if (Array.isArray(res.data)) {
+                setIndustryTypeVerticals(res.data);
+              }
+            })
+            .catch(() => setIndustryTypeVerticals([]))
+            .finally(() => setIndustryTypeVerticalsLoading(false)),
         ];
 
         // Wait until ALL 5 APIs have completely finished
@@ -3014,8 +3077,67 @@ function SignUpIndividualContent() {
                           className="w-full px-4 py-3.5 border border-gray-200 rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-sm"
                         />
                       </div>
+                      {/* Industry Type Vertical */}
+                      <div>
+                        <label
+                          htmlFor="industry_type_vertical"
+                          className="block text-sm font-medium text-gray-700 mb-2.5"
+                        >
+                          Industry Type Vertical
+                        </label>
 
-                      {/* Industry Type */}
+                        {industryTypeVerticalsLoading ? (
+                          <div className="flex items-center justify-center py-3 border border-gray-200 rounded-xl bg-gray-50">
+                            <RingLoader size={20} color="#3b82f6" />
+                            <span className="ml-2 text-gray-600">
+                              Loading industry type verticals...
+                            </span>
+                          </div>
+                        ) : (
+                          <Select
+                            id="industry_type_vertical"
+                            name="industry_type_vertical"
+                            options={industryTypeVerticals.map((item) => ({
+                              value: item.id,
+                              label:
+                                item.name ||
+                                item.title ||
+                                item.label ||
+                                String(item.id),
+                            }))}
+                            onChange={handleIndustryTypeVerticalChange}
+                            onBlur={() =>
+                              formik.setFieldTouched(
+                                "industry_type_vertical",
+                                true
+                              )
+                            }
+                            className="basic-single"
+                            classNamePrefix="select"
+                            placeholder="Select industry type vertical"
+                            isClearable={true}
+                            styles={customStyles}
+                            value={
+                              industryTypeVerticals
+                                .map((item) => ({
+                                  value: item.id,
+                                  label:
+                                    item.name ||
+                                    item.title ||
+                                    item.label ||
+                                    String(item.id),
+                                }))
+                                .find(
+                                  (opt) =>
+                                    opt.value ===
+                                    formik.values.industry_type_vertical
+                                ) || null
+                            }
+                          />
+                        )}
+                      </div>
+
+                      {/* Industry Type (Always visible; data switches when vertical is selected) */}
                       <div>
                         <label
                           htmlFor="industry_type"
@@ -3023,29 +3145,55 @@ function SignUpIndividualContent() {
                         >
                           Industry Type
                         </label>
-                        <Select
-                          id="industry_type"
-                          name="industry_type"
-                          options={industryTypes.map((item) => ({
-                            value: item.id,
-                            label: item.name || item.title || item.label || String(item.id),
-                          }))}
-                          onChange={handleIndustryTypeChange}
-                          onBlur={() => formik.setFieldTouched("industry_type", true)}
-                          className="basic-single"
-                          classNamePrefix="select"
-                          placeholder="Select industry type"
-                          isClearable={true}
-                          styles={customStyles}
-                          value={
-                            industryTypes
-                              .map((item) => ({
+
+                        {industryTypesByVerticalLoading ? (
+                          <div className="flex items-center justify-center py-3 border border-gray-200 rounded-xl bg-gray-50">
+                            <RingLoader size={20} color="#3b82f6" />
+                            <span className="ml-2 text-gray-600">
+                              Loading industry types...
+                            </span>
+                          </div>
+                        ) : (
+                          (() => {
+                            const currentIndustryList =
+                              formik.values.industry_type_vertical
+                                ? filteredIndustryTypes
+                                : industryTypes;
+
+                            const currentIndustryOptions =
+                              currentIndustryList.map((item) => ({
                                 value: item.id,
-                                label: item.name || item.title || item.label || String(item.id),
-                              }))
-                              .find((opt) => opt.value === formik.values.industry_type) || null
-                          }
-                        />
+                                label:
+                                  item.name ||
+                                  item.title ||
+                                  item.label ||
+                                  String(item.id),
+                              }));
+
+                            return (
+                              <Select
+                                id="industry_type"
+                                name="industry_type"
+                                options={currentIndustryOptions}
+                                onChange={handleIndustryTypeChange}
+                                onBlur={() =>
+                                  formik.setFieldTouched("industry_type", true)
+                                }
+                                className="basic-single"
+                                classNamePrefix="select"
+                                placeholder="Select industry type"
+                                isClearable={true}
+                                styles={customStyles}
+                                value={
+                                  currentIndustryOptions.find(
+                                    (opt) =>
+                                      opt.value === formik.values.industry_type
+                                  ) || null
+                                }
+                              />
+                            );
+                          })()
+                        )}
                       </div>
                     </div>
                   </div>

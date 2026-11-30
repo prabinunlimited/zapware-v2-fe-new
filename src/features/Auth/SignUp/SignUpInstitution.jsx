@@ -63,6 +63,13 @@ import {
   setLocationStateData,
   setAccountType,
   fetchIndustryTypes,
+  fetchIndustryTypeVerticals,
+  fetchIndustryTypesByVerticalId,
+  clearFilteredIndustryTypes,
+  selectIndustryTypeVerticals,
+  selectIndustryTypeVerticalsLoading,
+  selectFilteredIndustryTypes,
+  selectIndustryTypesByVerticalLoading,
   setPackageCurrencies,
   setKycRequirements,
   setDocumentRequirements,
@@ -540,6 +547,10 @@ const Institution = () => {
 
   const iscoCodes = useSelector(selectIscoCodes);
   const iscoCodesLoading = useSelector(selectIscoCodesLoading);
+  const industryTypeVerticals = useSelector(selectIndustryTypeVerticals);
+  const industryTypeVerticalsLoading = useSelector(selectIndustryTypeVerticalsLoading);
+  const filteredIndustryTypes = useSelector(selectFilteredIndustryTypes);
+  const industryTypesByVerticalLoading = useSelector(selectIndustryTypesByVerticalLoading);
 
   // ADD THESE STATE VARIABLES:
   const [zipDebounceTimer, setZipDebounceTimer] = useState(null);
@@ -659,6 +670,7 @@ const Institution = () => {
       terms_agreement: false,
       user_image: {},
 
+      industry_type_vertical: mergedData.industry_type_vertical || "",
       industry_type: "",
 
       controller_first_name: "",
@@ -1527,6 +1539,7 @@ const Institution = () => {
         dispatch(fetchGenders()),
         dispatch(fetchNationalities()),
         dispatch(fetchIndustryTypes()),
+        dispatch(fetchIndustryTypeVerticals()),
         dispatch(fetchTermsAndConditions()),
         dispatch(fetchInstitutionData()),
         dispatch(fetchEmployeesNumberTypes()),
@@ -1754,6 +1767,7 @@ const Institution = () => {
             "registered_address_street_2",
             "registered_address_street_zip",
             "date_incorporation",
+            "industry_type_vertical",
             "industry_type",
             "pep_associated",
             "annual_equivalent_amount_currency",
@@ -2092,6 +2106,13 @@ const Institution = () => {
     if ("doc_type" in payload) {
       payload.document_id = payload.doc_type;
       delete payload.doc_type;
+    }
+
+    if ("industry_type_vertical" in payload) {
+      if (payload.industry_type_vertical !== "" && payload.industry_type_vertical !== null) {
+        payload.industry_type_vertical_id = Number(payload.industry_type_vertical);
+      }
+      delete payload.industry_type_vertical;
     }
 
     const controllerFieldMap = {
@@ -2463,6 +2484,7 @@ const Institution = () => {
         };
 
         const {
+          industry_type_vertical,
           has_nominees,
           nominee_first_name,
           nominee_middle_name,
@@ -2497,6 +2519,11 @@ const Institution = () => {
 
         const finalData = {
           ...restFormData,
+          ...(industry_type_vertical !== "" &&
+            industry_type_vertical !== null &&
+            industry_type_vertical !== undefined && {
+            industry_type_vertical_id: Number(industry_type_vertical),
+          }),
           ...(remittanceOnlyAccepted && { remit_customer: 1 }),
           institution_account_type_id: finalFormData.institution_account_type_id,
           institution_type_id: finalFormData.institution_type_id,
@@ -2936,6 +2963,24 @@ const Institution = () => {
       })),
     [industryTypes],
   );
+  const industryTypeVerticalOptions = useMemo(
+    () =>
+      (industryTypeVerticals || []).map((item) => ({
+        value: item.id,
+        label: item.name || item.title || item.label || String(item.id),
+      })),
+    [industryTypeVerticals],
+  );
+  const activeIndustryTypeOptions = useMemo(() => {
+    const sourceList = localFormData.industry_type_vertical
+      ? filteredIndustryTypes
+      : industryTypes;
+
+    return (sourceList || []).map((type) => ({
+      value: type.id.toString(),
+      label: type.name,
+    }));
+  }, [localFormData.industry_type_vertical, filteredIndustryTypes, industryTypes]);
   const genderOptions = useMemo(
     () => genders.map((gender) => ({ value: gender.id, label: gender.name })),
     [genders],
@@ -4381,6 +4426,7 @@ const Institution = () => {
               registration_number: 'registration_number',
               business_alias: 'business_alias',
               business_type: 'business_type',
+              industry_type_vertical: "industry_type_vertical_id",
               industry_type: 'industry_type',
               ein: 'ein',
               naice_code: 'naice_code',
@@ -4790,27 +4836,89 @@ const Institution = () => {
                       )}
                     </div>
 
-                    {/* Industry Type and Annual Currency - Side by side */}
+                    {/* Industry Type Vertical and Industry Type - Side by side */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                      <RequiredCustomSelect
+                        id="industry_type_vertical"
+                        label="Industry Type Vertical"
+                        name="industry_type_vertical"
+                        value={
+                          industryTypeVerticalOptions.find(
+                            (opt) =>
+                              String(opt.value) ===
+                              String(values.industry_type_vertical)
+                          ) || null
+                        }
+                        onChange={(option) => {
+                          const verticalId = option?.value ?? "";
+                          setFieldValue("industry_type_vertical", verticalId);
+                          setFieldValue("industry_type", "");
+                          setLocalFormData((prev) => ({
+                            ...prev,
+                            industry_type_vertical: verticalId,
+                            industry_type: "",
+                          }));
+                          dispatch(
+                            setFormField({
+                              field: "industry_type_vertical",
+                              value: verticalId,
+                            })
+                          );
+                          dispatch(
+                            setFormField({
+                              field: "industry_type",
+                              value: "",
+                            })
+                          );
+
+                          if (verticalId) {
+                            dispatch(fetchIndustryTypesByVerticalId(verticalId));
+                          } else {
+                            dispatch(clearFilteredIndustryTypes());
+                          }
+                        }}
+                        onBlur={handleBlur}
+                        options={industryTypeVerticalOptions}
+                        isLoading={industryTypeVerticalsLoading}
+                        isClearable={true}
+                        touched={touched.industry_type_vertical}
+                        error={errors.industry_type_vertical}
+                        placeholder="Select Industry Type Vertical"
+                      />
+
                       <RequiredCustomSelect
                         id="industry_type"
                         label="Industry Type"
                         name="industry_type"
-                        value={industryTypeOptions.find(
-                          (opt) =>
-                            opt.value === values.industry_type?.toString(),
-                        )}
+                        value={
+                          (values.industry_type_vertical
+                            ? activeIndustryTypeOptions
+                            : industryTypeOptions
+                          ).find(
+                            (opt) =>
+                              opt.value === values.industry_type?.toString()
+                          ) || null
+                        }
                         onChange={enhancedSelectChange(
                           "industry_type",
                           setFieldValue,
                         )}
                         onBlur={handleBlur}
-                        options={industryTypeOptions}
+                        options={
+                          values.industry_type_vertical
+                            ? activeIndustryTypeOptions
+                            : industryTypeOptions
+                        }
+                        isLoading={industryTypesByVerticalLoading}
+                        isClearable={true}
                         touched={touched.industry_type}
                         error={errors.industry_type}
                         placeholder="Select Industry Type"
                       />
+                    </div>
 
+                    {/* Annual Equivalent Amount Currency */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                       <RequiredCustomSelect
                         id="annual_equivalent_amount_currency"
                         label="Annual Equivalent Amount Currency"
