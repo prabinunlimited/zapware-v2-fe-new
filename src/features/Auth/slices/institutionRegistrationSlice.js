@@ -869,6 +869,37 @@ export const fetchIscoCodes = createAsyncThunk(
   }
 );
 
+export const fetchDocumentUploadTags = createAsyncThunk(
+  "institutionRegistration/fetchDocumentUploadTags",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.get("/document-upload-tags");
+
+      if (response.data?.status === "success" && response.data?.data) {
+        return Array.isArray(response.data.data)
+          ? response.data.data
+          : response.data.data.lists || [];
+      }
+
+      if (Array.isArray(response.data)) {
+        return response.data;
+      }
+
+      if (response.data?.data && Array.isArray(response.data.data)) {
+        return response.data.data;
+      }
+
+      return [];
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to fetch document upload tags"
+      );
+    }
+  }
+);
+
 // Enhanced Initial State with ALL missing fields including owner_if and country_flag
 const initialState = {
   // Form data
@@ -1086,6 +1117,10 @@ const initialState = {
   iscoCodes: [],
   iscoCodesLoading: false,
   iscoCodesError: null,
+
+  documentUploadTags: [],
+  documentUploadTagsLoading: false,
+  documentUploadTagsError: null,
 
   // NEW: All missing individual field states
   searchTerm: "",
@@ -2128,6 +2163,19 @@ const institutionRegistrationSlice = createSlice({
         state.iscoCodesLoading = false;
         state.iscoCodesError = action.payload;
         state.iscoCodes = [];
+      })
+      .addCase(fetchDocumentUploadTags.pending, (state) => {
+        state.documentUploadTagsLoading = true;
+        state.documentUploadTagsError = null;
+      })
+      .addCase(fetchDocumentUploadTags.fulfilled, (state, action) => {
+        state.documentUploadTagsLoading = false;
+        state.documentUploadTags = action.payload || [];
+      })
+      .addCase(fetchDocumentUploadTags.rejected, (state, action) => {
+        state.documentUploadTagsLoading = false;
+        state.documentUploadTagsError = action.payload;
+        state.documentUploadTags = [];
       });
   },
 });
@@ -2417,6 +2465,13 @@ export const selectTaxIdTypesError = (state) => state.institutionRegistration.ta
 export const selectIscoCodes = (state) => state.institutionRegistration.iscoCodes;
 export const selectIscoCodesLoading = (state) => state.institutionRegistration.iscoCodesLoading;
 export const selectIscoCodesError = (state) => state.institutionRegistration.iscoCodesError;
+
+export const selectDocumentUploadTags = (state) =>
+  state.institutionRegistration.documentUploadTags;
+export const selectDocumentUploadTagsLoading = (state) =>
+  state.institutionRegistration.documentUploadTagsLoading;
+export const selectDocumentUploadTagsError = (state) =>
+  state.institutionRegistration.documentUploadTagsError;
 // =============================================================================
 // NEW OWNER-RELATED SELECTORS - Added the missing selectors
 // =============================================================================

@@ -141,6 +141,9 @@ import {
   fetchIscoCodes,
   selectIscoCodes,
   selectIscoCodesLoading,
+  fetchDocumentUploadTags,
+  selectDocumentUploadTags,
+  selectDocumentUploadTagsLoading,
 } from "../slices/institutionRegistrationSlice";
 
 import {
@@ -547,6 +550,8 @@ const Institution = () => {
 
   const iscoCodes = useSelector(selectIscoCodes);
   const iscoCodesLoading = useSelector(selectIscoCodesLoading);
+  const documentUploadTags = useSelector(selectDocumentUploadTags);
+  const documentUploadTagsLoading = useSelector(selectDocumentUploadTagsLoading);
   const industryTypeVerticals = useSelector(selectIndustryTypeVerticals);
   const industryTypeVerticalsLoading = useSelector(selectIndustryTypeVerticalsLoading);
   const filteredIndustryTypes = useSelector(selectFilteredIndustryTypes);
@@ -1551,6 +1556,7 @@ const Institution = () => {
         dispatch(fetchRegions()),
         dispatch(fetchTaxIdTypes()),
         dispatch(fetchIscoCodes()),
+        dispatch(fetchDocumentUploadTags()),
       ];
 
       const secondaryFetches = new Promise((resolve) => {
@@ -2404,6 +2410,8 @@ const Institution = () => {
                   file_data: base64Data,
                   file_type: file.type,
                   file_size: file.size,
+                  tag_id: finalFormData.document_tags?.[documentId] || "",
+                  description: finalFormData.document_descriptions?.[documentId] || "",
                 });
               } catch (error) {
                 continue;
@@ -2415,6 +2423,8 @@ const Institution = () => {
                 file_data: file.base64,
                 file_type: file.type,
                 file_size: file.size,
+                tag_id: finalFormData.document_tags?.[documentId] || "",
+                description: finalFormData.document_descriptions?.[documentId] || "",
               });
             }
           }
@@ -3025,6 +3035,14 @@ const Institution = () => {
       label: item.name || item.region_name || item.title || item.code,
     }));
   }, [regions]);
+
+  const documentUploadTagOptions = useMemo(() => {
+    if (!documentUploadTags || !Array.isArray(documentUploadTags)) return [];
+    return documentUploadTags.map((tag) => ({
+      value: tag.id ?? tag.value ?? tag.name,
+      label: tag.name ?? tag.tag_name ?? tag.title ?? tag.label ?? String(tag.id),
+    }));
+  }, [documentUploadTags]);
 
   const passwordValidationRules = useMemo(
     () => [
@@ -8497,6 +8515,81 @@ const Institution = () => {
                                         {doc.description}
                                       </p>
                                     )}
+                                    {/* Document Upload Tag Dropdown */}
+                                    <div className="mt-3">
+                                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                                        Document Tag
+                                      </label>
+                                      <Select
+                                        options={documentUploadTagOptions}
+                                        isLoading={documentUploadTagsLoading}
+                                        isClearable
+                                        placeholder={
+                                          documentUploadTagsLoading
+                                            ? "Loading tags..."
+                                            : "Select document tag..."
+                                        }
+                                        value={
+                                          documentUploadTagOptions.find(
+                                            (opt) =>
+                                              String(opt.value) ===
+                                              String(values.document_tags?.[doc.id])
+                                          ) || null
+                                        }
+                                        onChange={(option) => {
+                                          const tagVal = option ? option.value : "";
+                                          setFieldValue(`document_tags.${doc.id}`, tagVal);
+                                          setLocalFormData((prev) => ({
+                                            ...prev,
+                                            document_tags: {
+                                              ...(prev.document_tags || {}),
+                                              [doc.id]: tagVal,
+                                            },
+                                          }));
+                                        }}
+                                        styles={{
+                                          control: (base) => ({
+                                            ...base,
+                                            minHeight: "38px",
+                                            fontSize: "0.875rem",
+                                            borderColor: "#d1d5db",
+                                            borderRadius: "0.5rem",
+                                          }),
+                                          menu: (base) => ({
+                                            ...base,
+                                            fontSize: "0.875rem",
+                                            zIndex: 9999,
+                                          }),
+                                        }}
+                                      />
+                                    </div>
+
+                                    {/* Document Description Text Field */}
+                                    <div className="mt-3">
+                                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                                        Description
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={values.document_descriptions?.[doc.id] || ""}
+                                        onChange={(e) => {
+                                          const descVal = e.target.value;
+                                          setFieldValue(
+                                            `document_descriptions.${doc.id}`,
+                                            descVal
+                                          );
+                                          setLocalFormData((prev) => ({
+                                            ...prev,
+                                            document_descriptions: {
+                                              ...(prev.document_descriptions || {}),
+                                              [doc.id]: descVal,
+                                            },
+                                          }));
+                                        }}
+                                        placeholder="Enter document description..."
+                                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                      />
+                                    </div>
                                   </div>
                                 );
                               })}
