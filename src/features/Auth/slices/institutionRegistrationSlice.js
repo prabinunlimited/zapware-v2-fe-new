@@ -992,6 +992,13 @@ const initialState = {
         doc_id: "",
         doc_country: "",
         doc_state: "",
+        owner_doc_file: null,
+        owner_doc_tag_id: "",
+        owner_doc_description: "",
+        owner_doc_type: "",
+        owner_doc_id: "",
+        owner_tax_id_type: "",
+        owner_tax_id: "",
         owner_if: "", // ← CRITICAL: First owner should be "yes"
         country_flag: "", // ← Added this for phone number display
       },
@@ -1588,6 +1595,13 @@ const institutionRegistrationSlice = createSlice({
         doc_id: "",
         doc_country: "",
         doc_state: "",
+        owner_doc_file: null,
+        owner_doc_tag_id: "",
+        owner_doc_description: "",
+        owner_doc_type: "",
+        owner_doc_id: "",
+        owner_tax_id_type: "",
+        owner_tax_id: "",
         owner_if: "",
         country_flag: "",
       };

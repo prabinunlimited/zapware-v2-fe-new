@@ -666,6 +666,13 @@ const Institution = () => {
           doc_id: "",
           doc_country: "",
           doc_state: "",
+          owner_doc_file: null,
+          owner_doc_tag_id: "",
+          owner_doc_description: "",
+          owner_doc_type: "",
+          owner_doc_id: "",
+          owner_tax_id_type: "",
+          owner_tax_id: "",
           owner_if: "",
           owner_needs_access_to_system: "",
           owner_role_id: "",
@@ -877,6 +884,11 @@ const Institution = () => {
     const timer = setTimeout(() => {
       try {
         const { user_image, ...persistable } = localFormData; // files aren't JSON-serializable
+        if (Array.isArray(persistable.owner_details)) {
+          persistable.owner_details = persistable.owner_details.map(
+            ({ owner_doc_file, ...restOwner }) => restOwner
+          );
+        }
         sessionStorage.setItem(
           BACKUP_KEY,
           JSON.stringify({
@@ -1946,7 +1958,13 @@ const Institution = () => {
                 `owner_details[${index}].ownership_percentage`,
                 `owner_details[${index}].owner_if`,
                 `owner_details[${index}].doc_country`,
-                `owner_details[${index}].doc_id`,
+                `owner_details[${index}].owner_doc_file`,
+                `owner_details[${index}].owner_doc_tag_id`,
+                `owner_details[${index}].owner_doc_description`,
+                `owner_details[${index}].owner_doc_type`,
+                `owner_details[${index}].owner_doc_id`,
+                `owner_details[${index}].owner_tax_id_type`,
+                `owner_details[${index}].owner_tax_id`,
               );
 
               if (isInstitutionOwner) {
@@ -8422,6 +8440,8 @@ const Institution = () => {
                         isFieldMandatory={isFieldMandatory}
                         resolveApiFieldName={resolveApiFieldName}
                         mandatoryFieldsMap={mandatoryFieldsMap}
+                        documentUploadTagOptions={documentUploadTagOptions}
+                        taxIdTypes={taxIdTypes}
                       />
                     )}
                   </motion.div>
