@@ -19,7 +19,10 @@ import ErrorModal from "../../../components/PopupModal/ErrorModal";
 import SuccessModal from "../../../components/PopupModal/SuccessModal";
 import RegistrationLayout from "../../../components/ProgressBar/RegistrationLayout";
 import SSNConfirmationPopup from "../../../components/PopupModal/SSNConfirmationPopup";
-import { fetchIndustryTypes, selectIndustryTypes } from '../slices/institutionRegistrationSlice';
+import {
+  fetchIndustryTypes, selectIndustryTypes, fetchDocumentUploadTags,
+  selectDocumentUploadTags, selectDocumentUploadTagsLoading,
+} from '../slices/institutionRegistrationSlice';
 
 // Redux imports
 import { useDispatch, useSelector } from "react-redux";
@@ -150,72 +153,247 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-// Helper functions for section validation
-const getSectionFields = (sectionIndex, values, shouldShowPurposeOfAccount) => {
+// Map API field_name -> Formik field name
+const API_TO_FORMIK_FIELD_MAP = {
+  first_name: "first_name",
+  middle_name: "middle_name",
+  last_name: "last_name",
+  email: "email",
+  dob: "dob",
+  nationality: "nationality",
+  gender: "gender",
+  purpose_of_account: "purpose_of_account",
+  monthly_expected_activity: "monthly_expected_activity",
+  occupation: "occupation",
+  isco_code_id: "isco_code_id",
+  industry_type_vertical_id: "industry_type_vertical",
+  industry_type: "industry_type",
+  source_of_income_id: "source_of_income_id",
+  employment_status_id: "employment_status_id",
+  employer_name: "employer_name",
+  country: "country",
+  zip_code: "zip_code",
+  state: "state",
+  city: "city",
+  street_address_1: "street_address_1",
+  street_address_2: "street_address_2",
+  house_number: "house_number",
+  mobile_number: "mobile_number",
+  mobilenumber_countrycode: "mobilenumber_countrycode",
+  document_id: "idDocumentType",
+  idDocumentNumber: "idDocumentNumber",
+  expiryDate: "idIssuedDate",
+  identityCountry: "idIssuedCountryCode",
+  document_issue_state: "document_issue_state",
+  idIssuedDate: "idIssuedDate",
+  expiryDate: "expiryDate",
+  id_document_tag_id: "id_document_tag_id",
+  id_document_description: "id_document_description",
+  document_image: "document_image",
+  tax_id_type_id: "taxType",
+  tax_id: "taxId",
+  ssn: "ssn",
+  password: "password",
+  confirm_password: "confirmPassword",
+};
+
+// Flatten & normalize rules across all selected bank_account_options
+const buildMandatoryFieldRules = (apiData) => {
+  const rulesMap = {};
+  if (!apiData || typeof apiData !== "object") return rulesMap;
+
+  Object.values(apiData).forEach((fieldList) => {
+    if (!Array.isArray(fieldList)) return;
+
+    fieldList.forEach((rule) => {
+      const formikField = API_TO_FORMIK_FIELD_MAP[rule.field_name] || rule.field_name;
+      const existing = rulesMap[formikField];
+
+      if (!existing) {
+        rulesMap[formikField] = {
+          ...rule,
+          formikField,
+          dependencyValues: Array.isArray(rule.dependency_field_value)
+            ? [...rule.dependency_field_value]
+            : [],
+        };
+      } else {
+        // Merge min/max lengths conservatively if multiple account options exist
+        if (rule.minimum_length != null) {
+          existing.minimum_length = Math.max(
+            existing.minimum_length || 0,
+            rule.minimum_length
+          );
+        }
+        if (rule.maximum_length != null) {
+          existing.maximum_length = existing.maximum_length
+            ? Math.min(existing.maximum_length, rule.maximum_length)
+            : rule.maximum_length;
+        }
+        // If one option requires it unconditionally (has_dependency === 0), make it unconditional
+        if (rule.has_dependency === 0) {
+          existing.has_dependency = 0;
+          existing.dependency_field_name = null;
+          existing.dependencyValues = [];
+        } else if (
+          existing.has_dependency === 1 &&
+          Array.isArray(rule.dependency_field_value)
+        ) {
+          existing.dependencyValues = Array.from(
+            new Set([...existing.dependencyValues, ...rule.dependency_field_value])
+          );
+        }
+      }
+    });
+  });
+
+  return rulesMap;
+};
+
+// Evaluate if a field is currently required given form values
+const isFieldDynamicallyRequired = (fieldName, values, mandatoryRules, fallback = false) => {
+  // Always keep core auth & country fields required even if API hasn't returned yet
+  if (!mandatoryRules || Object.keys(mandatoryRules).length === 0) {
+    return fallback;
+  }
+
+  const rule = mandatoryRules[fieldName];
+  if (!rule) return false;
+
+  if (rule.has_dependency === 1 && rule.dependency_field_name) {
+    const depFormikField =
+      API_TO_FORMIK_FIELD_MAP[rule.dependency_field_name] || rule.dependency_field_name;
+    const currentDepValue = values?.[depFormikField];
+    const allowedValues = rule.dependencyValues || rule.dependency_field_value || [];
+
+    // Compare loosely (handles string vs number IDs like "184" vs 184)
+    return allowedValues.some((val) => String(val) === String(currentDepValue));
+  }
+
+  return true;
+};
+
+// Dynamic Section Field Mapping
+const getSectionFields = (
+  sectionIndex,
+  values,
+  shouldShowPurposeOfAccount,
+  mandatoryRules = {},
+  shouldShowSSN = false
+) => {
+  const hasApiRules = Object.keys(mandatoryRules).length > 0;
+  const checkReq = (field, defaultReq = true) =>
+    isFieldDynamicallyRequired(field, values, mandatoryRules, defaultReq);
+
   switch (sectionIndex) {
-    case 0: // Personal Information
-      const fields = [
+    case 0: {
+      const candidates = [
         "first_name",
+        "middle_name",
         "last_name",
         "email",
         "dob",
         "nationality",
         "gender",
+        "occupation",
+        "isco_code_id",
+        "industry_type_vertical",
+        "industry_type",
+        "source_of_income_id",
+        "employment_status_id",
+        "employer_name",
+        "monthly_expected_activity",
       ];
-      if (values.middle_name && values.middle_name.trim() !== "") {
-        fields.push("middle_name");
-      }
-      if (shouldShowPurposeOfAccount) {
+
+      const fields = candidates.filter((f) =>
+        hasApiRules
+          ? checkReq(f, false)
+          : ["first_name", "last_name", "email", "dob", "nationality", "gender"].includes(f)
+      );
+
+      if (shouldShowPurposeOfAccount || checkReq("purpose_of_account", false)) {
         fields.push("purpose_of_account");
       }
-      return fields;
+      if (values.source_of_income_id === "other" && checkReq("source_of_income_id", false)) {
+        fields.push("source_of_income_other");
+      }
+      return Array.from(new Set(fields));
+    }
 
-    case 1: // Contact Information
-      return [
+    case 1: {
+      const candidates = [
         "country",
         "zip_code",
+        "house_number",
         "state",
         "city",
         "street_address_1",
+        "street_address_2",
         "mobile_number",
         "mobilenumber_countrycode",
-        "customer_sending_countries",
-        "customer_receiving_funds_countries"
       ];
+      return candidates.filter((f) =>
+        hasApiRules
+          ? checkReq(f, false)
+          : [
+            "country",
+            "zip_code",
+            "state",
+            "city",
+            "street_address_1",
+            "mobile_number",
+            "mobilenumber_countrycode",
+          ].includes(f)
+      );
+    }
 
-    case 2: // Identity Verification
-      const idFields = [
+    case 2: {
+      const candidates = [
         "idDocumentType",
         "idDocumentNumber",
         "idIssuedDate",
         "idIssuedCountryCode",
-        "documentIssueState",
+        "document_issue_state",
+        "expiryDate",
+        "id_document_tag_id",
+        "id_document_description",
+        "document_image",
         "taxType",
         "taxId",
       ];
-      if (values.idDocumentType === "other") {
+      const idFields = candidates.filter((f) =>
+        hasApiRules
+          ? checkReq(f, false)
+          : [
+            "idDocumentType",
+            "idDocumentNumber",
+            "idIssuedDate",
+            "idIssuedCountryCode",
+            "taxType",
+            "taxId",
+          ].includes(f)
+      );
+
+      if (values.idDocumentType === "other" && idFields.includes("idDocumentType")) {
         idFields.push("idDocumentTypeOther");
       }
-      if (values.taxType === "other") {
+      if (values.taxType === "other" && idFields.includes("taxType")) {
         idFields.push("taxTypeOther");
       }
-
-      // Only add SSN to required fields if it should be shown
-      const hasUSDNamedAccount = true; // You'll need to pass this from props/state
-      const isRemittanceOnly = true; // You'll need to pass this from props/state
-      const isUSCountry = values.country === "United States" || values.country === 186;
-      const shouldShowSSNField = (hasUSDNamedAccount && isUSCountry) || (isRemittanceOnly && isUSCountry);
-
-      if (shouldShowSSNField) {
+      if (shouldShowSSN || checkReq("ssn", false)) {
         idFields.push("ssn");
       }
+      return Array.from(new Set(idFields));
+    }
 
-      return idFields;
+    case 3: {
+      const candidates = ["password", "confirmPassword"];
+      return candidates.filter((f) =>
+        hasApiRules ? checkReq(f, false) : true
+      );
+    }
 
-    case 3: // Security
-      return ["password", "confirmPassword"];
-
-    case 4: // Terms & Conditions
+    case 4:
       return [];
 
     default:
@@ -223,115 +401,203 @@ const getSectionFields = (sectionIndex, values, shouldShowPurposeOfAccount) => {
   }
 };
 
-const getSectionRequiredFields = (sectionIndex) => {
-  switch (sectionIndex) {
-    case 0: // Personal Information
-      return [
-        "first_name",
-        "last_name",
-        "email",
-        "dob",
-        "nationality",
-        "gender",
-      ];
+const applyRuleConstraints = (schema, fieldName, label, mandatoryRules, fallbackRequired = false) => {
+  const rule = mandatoryRules?.[fieldName];
+  const hasApiRules = mandatoryRules && Object.keys(mandatoryRules).length > 0;
 
-    case 1: // Contact Information
-      return [
-        "country",
-        "zip_code",
-        "state",
-        "city",
-        "street_address_1",
-        "mobile_number",
-        "mobilenumber_countrycode",
-      ];
-
-    case 2: // Identity Verification
-      return [
-        "idDocumentType",
-        "idDocumentNumber",
-        "idIssuedDate",
-        "idIssuedCountryCode",
-        "documentIssueState",
-        "taxType",
-        "taxId",
-      ];
-
-    case 3: // Security
-      return ["password", "confirmPassword"];
-
-    case 4: // Terms & Conditions
-      return [];
-
-    default:
-      return [];
+  if (!hasApiRules) {
+    return fallbackRequired ? schema.required(`${label} is required`) : schema.notRequired();
   }
+
+  if (!rule) {
+    return schema.notRequired();
+  }
+
+  let nextSchema = schema;
+
+  if (rule.minimum_length != null && typeof nextSchema.min === "function") {
+    nextSchema = nextSchema.min(
+      rule.minimum_length,
+      `${label} must be at least ${rule.minimum_length} characters`
+    );
+  }
+
+  if (rule.maximum_length != null && typeof nextSchema.max === "function") {
+    nextSchema = nextSchema.max(
+      rule.maximum_length,
+      `${label} cannot exceed ${rule.maximum_length} characters`
+    );
+  }
+
+  if (rule.has_dependency === 1 && rule.dependency_field_name) {
+    const depFormikField =
+      API_TO_FORMIK_FIELD_MAP[rule.dependency_field_name] || rule.dependency_field_name;
+    const allowedValues = rule.dependencyValues || rule.dependency_field_value || [];
+
+    return nextSchema.when(depFormikField, {
+      is: (val) => allowedValues.some((allowed) => String(allowed) === String(val)),
+      then: (s) => s.required(`${label} is required`),
+      otherwise: (s) => s.notRequired(),
+    });
+  }
+
+  return nextSchema.required(`${label} is required`);
 };
 
-// SIMPLIFIED Validation schema - FIXED
-const createValidationSchema = (shouldShowPurposeOfAccount) => {
+const createValidationSchema = (shouldShowPurposeOfAccount, mandatoryRules = {}) => {
   return Yup.object({
-    first_name: Yup.string()
-      .required("First name is required")
-      .min(2, "First name must be at least 2 characters")
-      .max(50, "First name cannot exceed 50 characters"),
-
-    last_name: Yup.string()
-      .required("Last name is required")
-      .min(2, "Last name must be at least 2 characters")
-      .max(50, "Last name cannot exceed 50 characters"),
-
-    middle_name: Yup.string().max(
-      50,
-      "Middle name cannot exceed 50 characters",
+    first_name: applyRuleConstraints(
+      Yup.string(),
+      "first_name",
+      "First name",
+      mandatoryRules,
+      true
     ),
 
-    email: Yup.string()
-      .email("Invalid email address")
-      .required("Email is required")
-      .matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email format"),
+    last_name: applyRuleConstraints(
+      Yup.string(),
+      "last_name",
+      "Last name",
+      mandatoryRules,
+      true
+    ),
 
-    dob: Yup.date()
-      .required("Date of birth is required")
-      .max(
+    middle_name: applyRuleConstraints(
+      Yup.string(),
+      "middle_name",
+      "Middle name",
+      mandatoryRules,
+      false
+    ),
+
+    email: applyRuleConstraints(
+      Yup.string()
+        .email("Invalid email address")
+        .matches(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email format"),
+      "email",
+      "Email",
+      mandatoryRules,
+      true
+    ),
+
+    dob: applyRuleConstraints(
+      Yup.date().max(
         new Date(new Date().setFullYear(new Date().getFullYear() - 18)),
-        "You must be at least 18 years old",
+        "You must be at least 18 years old"
       ),
+      "dob",
+      "Date of birth",
+      mandatoryRules,
+      true
+    ),
 
-    nationality: Yup.string().required("Nationality is required"),
+    nationality: applyRuleConstraints(
+      Yup.string(),
+      "nationality",
+      "Nationality",
+      mandatoryRules,
+      true
+    ),
 
-    gender: Yup.string().required("Gender is required"),
+    gender: applyRuleConstraints(
+      Yup.string(),
+      "gender",
+      "Gender",
+      mandatoryRules,
+      true
+    ),
 
-    country: Yup.mixed().required("Country is required"),
+    country: applyRuleConstraints(
+      Yup.mixed(),
+      "country",
+      "Country",
+      mandatoryRules,
+      true
+    ),
 
-    // REMOVED character count validation
-    zip_code: Yup.string().required("ZIP/Postal code is required"),
+    zip_code: applyRuleConstraints(
+      Yup.string(),
+      "zip_code",
+      "ZIP/Postal code",
+      mandatoryRules,
+      true
+    ),
 
-    // REMOVED character count validation
-    state: Yup.string().required("State/Province is required"),
+    state: applyRuleConstraints(
+      Yup.string(),
+      "state",
+      "State/Province",
+      mandatoryRules,
+      true
+    ),
 
-    // REMOVED character count validation
-    city: Yup.string().required("City is required"),
+    city: applyRuleConstraints(
+      Yup.string(),
+      "city",
+      "City",
+      mandatoryRules,
+      true
+    ),
 
-    // REMOVED character count validation
-    street_address_1: Yup.string().required("Street address is required"),
+    street_address_1: applyRuleConstraints(
+      Yup.string(),
+      "street_address_1",
+      "Street address",
+      mandatoryRules,
+      true
+    ),
 
-    mobile_number: Yup.string()
-      .required("Phone number is required")
-      .matches(/^[1-9]/, "Phone number cannot start with 0")
-      .matches(/^\d+$/, "Phone number must contain only digits")
-      .min(5, "Phone number must be at least 5 digits")
-      .max(15, "Phone number cannot exceed 15 digits"),
+    street_address_2: applyRuleConstraints(
+      Yup.string(),
+      "street_address_2",
+      "Street address 2",
+      mandatoryRules,
+      false
+    ),
 
-    mobilenumber_countrycode: Yup.string().required("Country code is required"),
+    house_number: applyRuleConstraints(
+      Yup.string(),
+      "house_number",
+      "House number",
+      mandatoryRules,
+      false
+    ),
 
-    purpose_of_account: shouldShowPurposeOfAccount
-      ? Yup.string()
-        .required("Purpose of account is required")
-        .min(3, "Please provide more detail")
-      : Yup.string().notRequired(),
+    mobile_number: applyRuleConstraints(
+      Yup.string()
+        .matches(/^[1-9]/, "Phone number cannot start with 0")
+        .matches(/^\d+$/, "Phone number must contain only digits")
+        .min(5, "Phone number must be at least 5 digits")
+        .max(15, "Phone number cannot exceed 15 digits"),
+      "mobile_number",
+      "Phone number",
+      mandatoryRules,
+      true
+    ),
 
-    taxType: Yup.string().required("Tax Type is required"),
+    mobilenumber_countrycode: applyRuleConstraints(
+      Yup.string(),
+      "mobilenumber_countrycode",
+      "Country code",
+      mandatoryRules,
+      true
+    ),
+
+    purpose_of_account: applyRuleConstraints(
+      Yup.string(),
+      "purpose_of_account",
+      "Purpose of account",
+      mandatoryRules,
+      shouldShowPurposeOfAccount
+    ),
+
+    taxType: applyRuleConstraints(
+      Yup.string(),
+      "taxType",
+      "Tax Type",
+      mandatoryRules,
+      true
+    ),
 
     taxTypeOther: Yup.string().when("taxType", {
       is: "other",
@@ -342,76 +608,151 @@ const createValidationSchema = (shouldShowPurposeOfAccount) => {
       otherwise: (schema) => schema.notRequired(),
     }),
 
-    taxId: Yup.string()
-      .required("Tax ID is required")
-      .min(2, "Tax ID must be at least 2 characters"),
+    taxId: applyRuleConstraints(
+      Yup.string(),
+      "taxId",
+      "Tax ID",
+      mandatoryRules,
+      true
+    ),
 
-    // Update the SSN validation in createValidationSchema()
     ssn: Yup.string().test(
       "ssn-validation",
       "SSN is required and must be in format XXX-XX-XXXX",
       function (value) {
-        // Check if SSN is required based on the current values
         const { isNamedAccount, remit_customer, country } = this.parent;
-
         const hasUSDNamedAccount = isNamedAccount;
         const isRemittanceOnly = remit_customer === true || remit_customer === "true";
         const isUSCountry = country === "United States" || country === 186;
-        const shouldShowSSNField = (hasUSDNamedAccount && isUSCountry) || (isRemittanceOnly && isUSCountry);
+        const apiRequiresSSN = isFieldDynamicallyRequired(
+          "ssn",
+          this.parent,
+          mandatoryRules,
+          false
+        );
 
-        // If SSN field should be shown, it becomes required
+        const shouldShowSSNField =
+          (hasUSDNamedAccount && isUSCountry) ||
+          (isRemittanceOnly && isUSCountry) ||
+          apiRequiresSSN;
+
         if (shouldShowSSNField) {
           if (!value) return false;
           const cleanSSN = value.replace(/-/g, "");
           return cleanSSN.length === 9 && /^\d+$/.test(cleanSSN);
         }
-
-        // If SSN field is not required, always return true
         return true;
-      },
+      }
     ),
 
-    idDocumentType: Yup.string().required("ID Document Type is required"),
+    idDocumentType: applyRuleConstraints(
+      Yup.string(),
+      "idDocumentType",
+      "ID Document Type",
+      mandatoryRules,
+      true
+    ),
 
-    idDocumentNumber: Yup.string()
-      .required("ID Document Number is required")
-      .min(2, "Document number must be at least 2 characters"),
+    idDocumentNumber: applyRuleConstraints(
+      Yup.string(),
+      "idDocumentNumber",
+      "ID Document Number",
+      mandatoryRules,
+      true
+    ),
 
-    idIssuedDate: Yup.string()
-      .required("ID Expiry Date is required")
-      .test(
-        "future-date",
-        "Expiry date must be in the future",
-        function (value) {
-          if (!value) return false;
-          const expiryDate = new Date(value);
-          const today = new Date();
-          return expiryDate > today;
-        },
-      ),
+    idIssuedDate: applyRuleConstraints(
+      Yup.string().test("past-or-today", "Issued date cannot be in the future", function (value) {
+        if (!value) return true;
+        return new Date(value) <= new Date();
+      }),
+      "idIssuedDate",
+      "ID Issued Date",
+      mandatoryRules,
+      false
+    ),
 
-    idIssuedCountryCode: Yup.string().required("Issuing Country is required"),
+    idIssuedCountryCode: applyRuleConstraints(
+      Yup.string(),
+      "idIssuedCountryCode",
+      "Issuing Country",
+      mandatoryRules,
+      true
+    ),
+
+    document_issue_state: applyRuleConstraints(
+      Yup.string(),
+      "document_issue_state",
+      "ID Issuing State",
+      mandatoryRules,
+      false
+    ),
+
+    expiryDate: applyRuleConstraints(
+      Yup.string().test("future-date", "Expiry date must be in the future", function (value) {
+        if (!value) return true;
+        return new Date(value) > new Date();
+      }),
+      "expiryDate",
+      "ID Expiry Date",
+      mandatoryRules,
+      true
+    ),
+
+    id_document_tag_id: applyRuleConstraints(
+      Yup.mixed(),
+      "id_document_tag_id",
+      "Document Tag",
+      mandatoryRules,
+      false
+    ),
+
+    id_document_description: applyRuleConstraints(
+      Yup.string(),
+      "id_document_description",
+      "Document Description",
+      mandatoryRules,
+      false
+    ),
+
+    document_image: applyRuleConstraints(
+      Yup.mixed(),
+      "document_image",
+      "Document Image",
+      mandatoryRules,
+      false
+    ),
 
     idDocumentTypeOther: Yup.string().when("idDocumentType", {
       is: "other",
-      then: Yup.string()
-        .required("Please specify document type")
-        .min(2, "Document type must be at least 2 characters"),
+      then: (schema) =>
+        schema
+          .required("Please specify document type")
+          .min(2, "Document type must be at least 2 characters"),
+      otherwise: (schema) => schema.notRequired(),
     }),
 
-    password: Yup.string()
-      .required("Password is required")
-      .min(12, "Password must be at least 12 characters")
-      .matches(/[A-Z]/, "Password must contain at least one uppercase letter")
-      .matches(
-        /[!@#$%^&*(),.?":{}|<>]/,
-        "Password must contain at least one special character",
-      ),
+    password: applyRuleConstraints(
+      Yup.string()
+        .min(12, "Password must be at least 12 characters")
+        .matches(/[A-Z]/, "Password must contain at least one uppercase letter")
+        .matches(
+          /[!@#$%^&*(),.?":{}|<>]/,
+          "Password must contain at least one special character"
+        ),
+      "password",
+      "Password",
+      mandatoryRules,
+      true
+    ),
 
-    // FIXED: Simple and reliable confirmPassword validation
-    confirmPassword: Yup.string()
-      .required("Confirm password is required")
-      .oneOf([Yup.ref("password")], "Passwords must match"),
+    confirmPassword: applyRuleConstraints(
+      Yup.string().oneOf([Yup.ref("password")], "Passwords must match"),
+      "confirmPassword",
+      "Confirm password",
+      mandatoryRules,
+      true
+    ),
   });
 };
 
@@ -486,6 +827,8 @@ function SignUpIndividualContent() {
   const [industryTypeVerticalsLoading, setIndustryTypeVerticalsLoading] = useState(false);
   const [filteredIndustryTypes, setFilteredIndustryTypes] = useState([]);
   const [industryTypesByVerticalLoading, setIndustryTypesByVerticalLoading] = useState(false);
+
+  const [mandatoryFieldRules, setMandatoryFieldRules] = useState({});
 
   const emailVerification = useSelector(selectEmailVerification);
   const isEmailVerified = useSelector(selectIsEmailVerified);
@@ -600,6 +943,8 @@ function SignUpIndividualContent() {
   const zipLookup = useSelector(selectZipLookup);
 
   const industryTypes = useSelector(selectIndustryTypes) || [];
+  const documentUploadTags = useSelector(selectDocumentUploadTags) || [];
+  const documentUploadTagsLoading = useSelector(selectDocumentUploadTagsLoading);
 
   // Extract location state with defaults
   const locationState = location.state || {};
@@ -642,6 +987,11 @@ function SignUpIndividualContent() {
 
   const shouldShowPurposeOfAccount = has_multi_currency === true && isRemit === false;
 
+  const validationSchema = useMemo(
+    () => createValidationSchema(shouldShowPurposeOfAccount, mandatoryFieldRules),
+    [shouldShowPurposeOfAccount, mandatoryFieldRules]
+  );
+
   // Enhanced formik configuration - REMOVED custom validation function
   const formik = useFormik({
     initialValues: {
@@ -664,6 +1014,7 @@ function SignUpIndividualContent() {
       country: "",
       street_address_1: "",
       street_address_2: "",
+      house_number: "",
       nationality: "",
       gender: "",
       customer_sending_countries: [],
@@ -686,6 +1037,10 @@ function SignUpIndividualContent() {
       idIssuedCountryCode: "",
       document_issue_state: "",
       idDocumentTypeOther: "",
+      expiryDate: "",
+      id_document_tag_id: "",
+      id_document_description: "",
+      document_image: null,
       taxType: "",
       taxTypeOther: "",
       taxId: "",
@@ -698,7 +1053,7 @@ function SignUpIndividualContent() {
       selectedAccounts: selectedAccounts,
       ...((isRemit === 1 || isRemit === "1" || isRemit === true) && { remit_customer: 1 }),
     },
-    validationSchema: createValidationSchema(shouldShowPurposeOfAccount), // Use ONLY Yup validation
+    validationSchema,
     validateOnBlur: true,
     validateOnChange: true,
     onSubmit: async (values, { setErrors, setSubmitting }) => {
@@ -732,7 +1087,8 @@ function SignUpIndividualContent() {
 
           // Find first section with errors
           for (let i = 0; i < formSections.length - 1; i++) {
-            const sectionFields = getSectionFields(i, values, shouldShowPurposeOfAccount);
+            const sectionFields = getSectionFields(i, values, shouldShowPurposeOfAccount, mandatoryFieldRules,
+              shouldShowSSNField);
             const sectionHasError = sectionFields.some(
               (field) => allErrors[field],
             );
@@ -1016,6 +1372,15 @@ function SignUpIndividualContent() {
     return (hasUSDNamedAccount && isUSCountry) || (isRemittanceOnly && isUSCountry);
   }, [formik.values.country, isNamedAccount, isRemit]);
 
+  const isReq = useCallback(
+    (fieldName, fallback = false) =>
+      isFieldDynamicallyRequired(fieldName, formik.values, mandatoryFieldRules, fallback),
+    [formik.values, mandatoryFieldRules]
+  );
+
+  const reqMark = (fieldName, fallback = false) =>
+    isReq(fieldName, fallback) ? <span className="text-red-500 ml-0.5">*</span> : null;
+
 
   // DEBUG: Add useEffect to monitor password values and errors
   useEffect(() => {
@@ -1042,7 +1407,8 @@ function SignUpIndividualContent() {
   // Function to validate a section
   // Update validateCurrentSection to check conditional requirements
   const validateCurrentSection = (sectionIndex) => {
-    const sectionFields = getSectionFields(sectionIndex, formik.values, shouldShowPurposeOfAccount);
+    const sectionFields = getSectionFields(sectionIndex, formik.values, shouldShowPurposeOfAccount, mandatoryFieldRules,
+      shouldShowSSNField);
     const errors = {};
 
     // ADD THIS NEW CHECK for section 0 (Personal Information)
@@ -1088,7 +1454,8 @@ function SignUpIndividualContent() {
     //   }
     // }
     // Mark all fields in current section as touched
-    const sectionFields = getSectionFields(currentSection, formik.values, shouldShowPurposeOfAccount);
+    const sectionFields = getSectionFields(currentSection, formik.values, shouldShowPurposeOfAccount, mandatoryFieldRules,
+      shouldShowSSNField);
     sectionFields.forEach((field) => {
       formik.setFieldTouched(field, true);
     });
@@ -1191,6 +1558,7 @@ function SignUpIndividualContent() {
         confirm_password: values.confirmPassword,
         street_address_1: values.street_address_1,
         street_address_2: values.street_address_2 || "",
+        house_number: values.house_number || "",
         city: values.city,
         state: values.state,
         zip_code: values.zip_code,
@@ -1223,10 +1591,14 @@ function SignUpIndividualContent() {
         ssn: values.ssn ? values.ssn.replace(/-/g, "") : "",
         document_id: values.idDocumentType === "other" ? null : Number(values.idDocumentType),
         idDocumentNumber: values.idDocumentNumber,
-        idIssuedDate: values.idIssuedDate,
-        idIssuedCountryCode: values.idIssuedCountryCode,
+        expiryDate: values.expiryDate || "",
+        identityCountry: values.idIssuedCountryCode ? Number(values.idIssuedCountryCode) : "",
         document_issue_state: values.document_issue_state || "",
         idDocumentTypeOther: values.idDocumentTypeOther || "",
+        idIssuedDate: values.idIssuedDate || "",
+        id_document_tag_id: values.id_document_tag_id ? Number(values.id_document_tag_id) : "",
+        id_document_description: values.id_document_description || "",
+        ...(values.document_image instanceof File && { document_image: values.document_image }),
         tax_id_type_id: values.taxType === "other" ? null : Number(values.taxType),
         tax_id_type_other: values.taxType === "other" ? values.taxTypeOther : "",
         tax_id: values.taxId,
@@ -1270,8 +1642,33 @@ function SignUpIndividualContent() {
         confirm_password: "***HIDDEN***",
       });
 
+      let payloadToSend = cleanedData;
+
+      if (cleanedData.document_image instanceof File) {
+        const formData = new FormData();
+        Object.entries(cleanedData).forEach(([key, val]) => {
+          if (val === undefined || val === null || val === "") return;
+
+          if (val instanceof File) {
+            formData.append(key, val);
+          } else if (Array.isArray(val)) {
+            val.forEach((item) => {
+              formData.append(
+                `${key}[]`,
+                typeof item === "object" && item !== null ? JSON.stringify(item) : item
+              );
+            });
+          } else if (typeof val === "object") {
+            formData.append(key, JSON.stringify(val));
+          } else {
+            formData.append(key, val);
+          }
+        });
+        payloadToSend = formData;
+      }
+
       // Dispatch the submission action
-      const resultAction = await dispatch(submitIndividualSignup(cleanedData));
+      const resultAction = await dispatch(submitIndividualSignup(payloadToSend));
 
       if (submitIndividualSignup.fulfilled.match(resultAction)) {
         const responseData = resultAction.payload;
@@ -1296,7 +1693,11 @@ function SignUpIndividualContent() {
             },
           });
         } else {
-          setErrorMessage(responseData.message || "Registration failed!");
+          setErrorMessage(
+            typeof responseData.message === "object"
+              ? Object.values(responseData.message).flat().join(", ")
+              : responseData.message || "Registration failed!"
+          );
           setIsModalOpen(true);
         }
       } else {
@@ -1304,7 +1705,20 @@ function SignUpIndividualContent() {
         console.error("❌ Submission rejected:", error);
 
         if (error?.message) {
-          setErrorMessage(error.message);
+          if (typeof error.message === "object") {
+            const formattedMsg = Object.values(error.message)
+              .flat()
+              .join(", ");
+            setErrorMessage(formattedMsg || "Validation failed. Please check the form.");
+
+            const fieldErrors = {};
+            Object.entries(error.message).forEach(([key, msgs]) => {
+              fieldErrors[key] = Array.isArray(msgs) ? msgs.join(", ") : String(msgs);
+            });
+            formik.setErrors(fieldErrors);
+          } else {
+            setErrorMessage(String(error.message));
+          }
           setIsModalOpen(true);
         } else if (error?.errors) {
           const formattedErrors = {};
@@ -1369,12 +1783,20 @@ function SignUpIndividualContent() {
         setEmploymentStatusesLoading(true);
         setIndustryTypeVerticalsLoading(true);
 
+        const resolvedAccountOptions =
+          Array.isArray(service_provide_ids) && service_provide_ids.length > 0
+            ? service_provide_ids
+            : Array.isArray(selectedAccounts)
+              ? selectedAccounts
+              : [];
+
         const primaryFetches = [
           dispatch(fetchCountries()).unwrap().catch(() => []),
           dispatch(fetchNationalities()).unwrap().catch(() => []),
           dispatch(fetchIdDocumentTypes()).unwrap().catch(() => []),
           dispatch(fetchTermsAndConditions()).unwrap().catch(() => []),
           dispatch(fetchIndustryTypes()).unwrap().catch(() => []),
+          dispatch(fetchDocumentUploadTags()).unwrap().catch(() => []),
           axios
             .get(`${API_URL}/customers/fetch-occupation`, {
               headers: {
@@ -1470,7 +1892,33 @@ function SignUpIndividualContent() {
             })
             .catch(() => setIndustryTypeVerticals([]))
             .finally(() => setIndustryTypeVerticalsLoading(false)),
+          resolvedAccountOptions.length > 0
+            ? axios
+              .post(
+                `${API_URL}/onboarding-mandatory-fields`,
+                {
+                  bank_account_options: resolvedAccountOptions,
+                  onboarding_type: "individual_customer",
+                },
+                {
+                  headers: {
+                    Authorization: `Bearer ${bearertoken}`,
+                    "Content-Type": "application/json",
+                  },
+                }
+              )
+              .then((res) => {
+                if (res.data?.status === "success" && res.data?.data) {
+                  const parsedRules = buildMandatoryFieldRules(res.data.data);
+                  setMandatoryFieldRules(parsedRules);
+                }
+              })
+              .catch((err) => {
+                console.error("Failed to fetch mandatory fields:", err);
+              })
+            : Promise.resolve(),
         ];
+
 
         // Wait until ALL 5 APIs have completely finished
         await Promise.allSettled(primaryFetches);
@@ -1958,7 +2406,8 @@ function SignUpIndividualContent() {
 
       // Check each section
       for (let i = 0; i < formSections.length - 1; i++) {
-        const sectionFields = getSectionFields(i, formik.values, shouldShowPurposeOfAccount);
+        const sectionFields = getSectionFields(i, formik.values, shouldShowPurposeOfAccount, mandatoryFieldRules,
+          shouldShowSSNField);
 
         // Filter OUT the optional fields from total calculation
         const requiredFields = sectionFields.filter(field =>
@@ -2104,7 +2553,8 @@ function SignUpIndividualContent() {
 
     const allErrors = [];
     for (let i = 0; i < formSections.length - 1; i++) {
-      const sectionFields = getSectionFields(i, formik.values, shouldShowPurposeOfAccount);
+      const sectionFields = getSectionFields(i, formik.values, shouldShowPurposeOfAccount, mandatoryFieldRules,
+        shouldShowSSNField);
       const sectionErrors = sectionFields
         .filter((field) => formik.errors[field])
         .map((field) => ({
@@ -2473,19 +2923,19 @@ function SignUpIndividualContent() {
                   {[
                     {
                       id: "first_name",
-                      label: "First Name *",
+                      label: <>First Name{reqMark("first_name", true)}</>,
                       type: "text",
                       placeholder: "Enter your first name",
                     },
                     {
                       id: "middle_name",
-                      label: "Middle Name",
+                      label: <>Middle Name{reqMark("middle_name", false)}</>,
                       type: "text",
                       placeholder: "Enter your middle name (optional)",
                     },
                     {
                       id: "last_name",
-                      label: "Last Name *",
+                      label: <>Last Name{reqMark("last_name", true)}</>,
                       type: "text",
                       placeholder: "Enter your last name",
                     },
@@ -2497,7 +2947,7 @@ function SignUpIndividualContent() {
                     // },
                     {
                       id: "dob",
-                      label: "Date of Birth *",
+                      label: <>Date of Birth{reqMark("dob", true)}</>,
                       type: "date",
                       max: new Date(
                         new Date().setFullYear(new Date().getFullYear() - 18),
@@ -2549,7 +2999,7 @@ function SignUpIndividualContent() {
                   {/* Unified Email & OTP Verification Container */}
                   <div ref={emailVerificationRef} className="relative rounded-xl p-1 transition-all duration-300">
                     <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2.5">
-                      Email Address *
+                      Email Address{reqMark("email", true)}
                     </label>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <div className="flex-1 relative">
@@ -2700,7 +3150,7 @@ function SignUpIndividualContent() {
                       htmlFor="nationality"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      Nationality *
+                      Nationality{reqMark("nationality", true)}
                     </label>
 
                     {isLoadingNationalities ? (
@@ -2778,7 +3228,7 @@ function SignUpIndividualContent() {
                       htmlFor="gender"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      Gender *
+                      Gender{reqMark("gender", true)}
                     </label>
                     <Select
                       id="gender"
@@ -2842,7 +3292,7 @@ function SignUpIndividualContent() {
                   {shouldShowPurposeOfAccount && (
                     <div>
                       <label htmlFor="purpose_of_account" className="block text-sm font-medium text-gray-700 mb-2.5">
-                        Purpose of Account *
+                        Purpose of Account{reqMark("purpose_of_account", shouldShowPurposeOfAccount)}
                       </label>
                       <input
                         id="purpose_of_account"
@@ -2880,7 +3330,7 @@ function SignUpIndividualContent() {
                           htmlFor="occupation"
                           className="block text-sm font-medium text-gray-700 mb-2.5"
                         >
-                          Occupation
+                          Occupation{reqMark("occupation", false)}
                         </label>
 
                         {occupationsLoading ? (
@@ -2914,7 +3364,7 @@ function SignUpIndividualContent() {
                           htmlFor="isco_code_id"
                           className="block text-sm font-medium text-gray-700 mb-2.5"
                         >
-                          Occupation Code (ISCO)
+                          Occupation Code (ISCO){reqMark("isco_code_id", false)}
                         </label>
 
                         {iscoCodesLoading ? (
@@ -2949,7 +3399,7 @@ function SignUpIndividualContent() {
                           htmlFor="source_of_income_id"
                           className="block text-sm font-medium text-gray-700 mb-2.5"
                         >
-                          Source of Income
+                          Source of Income{reqMark("source_of_income_id", false)}
                         </label>
 
                         {sourceOfIncomesLoading ? (
@@ -3019,7 +3469,7 @@ function SignUpIndividualContent() {
                           htmlFor="employment_status_id"
                           className="block text-sm font-medium text-gray-700 mb-2.5"
                         >
-                          Employment Status
+                          Employment Status{reqMark("employment_status_id", false)}
                         </label>
 
                         {employmentStatusesLoading ? (
@@ -3064,7 +3514,7 @@ function SignUpIndividualContent() {
                           htmlFor="employer_name"
                           className="block text-sm font-medium text-gray-700 mb-2.5"
                         >
-                          Employer Name
+                          Employer Name{reqMark("employer_name", false)}
                         </label>
                         <input
                           id="employer_name"
@@ -3083,7 +3533,7 @@ function SignUpIndividualContent() {
                           htmlFor="industry_type_vertical"
                           className="block text-sm font-medium text-gray-700 mb-2.5"
                         >
-                          Industry Type Vertical
+                          Industry Type Vertical{reqMark("industry_type_vertical", false)}
                         </label>
 
                         {industryTypeVerticalsLoading ? (
@@ -3143,7 +3593,7 @@ function SignUpIndividualContent() {
                           htmlFor="industry_type"
                           className="block text-sm font-medium text-gray-700 mb-2.5"
                         >
-                          Industry Type
+                          Industry Type{reqMark("industry_type", false)}
                         </label>
 
                         {industryTypesByVerticalLoading ? (
@@ -3201,7 +3651,7 @@ function SignUpIndividualContent() {
                   {/* Monthly Expected Activity - Text Field */}
                   <div>
                     <label htmlFor="monthly_expected_activity" className="block text-sm font-medium text-gray-700 mb-2.5">
-                      Monthly Expected Activity
+                      Monthly Expected Activity{reqMark("monthly_expected_activity", false)}
                     </label>
                     <input
                       id="monthly_expected_activity"
@@ -3361,7 +3811,7 @@ function SignUpIndividualContent() {
                       htmlFor="country"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      Country *
+                      Country{reqMark("country", true)}
                     </label>
                     <Select
                       id="country"
@@ -3401,7 +3851,7 @@ function SignUpIndividualContent() {
                       htmlFor="zip_code"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      ZIP/Postal Code *
+                      ZIP/Postal Code{reqMark("zip_code", true)}
 
                     </label>
                     <div className="relative">
@@ -3488,7 +3938,7 @@ function SignUpIndividualContent() {
                       htmlFor="street_address_1"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      Street Address *
+                      Street Address{reqMark("street_address_1", true)}
                     </label>
                     <input
                       id="street_address_1"
@@ -3543,13 +3993,52 @@ function SignUpIndividualContent() {
                     />
                   </div>
 
+                  {/* House Number */}
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor="house_number"
+                      className="block text-sm font-medium text-gray-700 mb-2.5"
+                    >
+                      House Number{reqMark("house_number", false)}
+                    </label>
+                    <input
+                      id="house_number"
+                      name="house_number"
+                      type="text"
+                      placeholder="Enter house/building number"
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      value={formik.values.house_number}
+                      className={`w-full px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${formik.touched.house_number && formik.errors.house_number
+                        ? "border-red-400 focus:ring-red-500/30 focus:border-red-500"
+                        : "border-gray-200 focus:ring-blue-500/30 focus:border-blue-500"
+                        } shadow-sm`}
+                    />
+                    {formik.touched.house_number && formik.errors.house_number ? (
+                      <p className="text-red-500 text-xs mt-2 flex items-center">
+                        <svg
+                          className="w-3.5 h-3.5 mr-1"
+                          fill="currentColor"
+                          viewBox="0 0 20 20"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                        {formik.errors.house_number}
+                      </p>
+                    ) : null}
+                  </div>
+
                   {/* City - FIFTH as per requirements */}
                   <div>
                     <label
                       htmlFor="city"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      City *
+                      City{reqMark("city", true)}
                       {formik.values.city && zipLookup.data && (
                         <span className="ml-2 text-xs text-green-600 font-normal">
                           ✓ Auto-filled
@@ -3602,7 +4091,7 @@ function SignUpIndividualContent() {
                       htmlFor="state"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      State/Province *
+                      State/Province{reqMark("state", true)}
                       {formik.values.state && zipLookup.data && (
                         <span className="ml-2 text-xs text-green-600 font-normal">
                           ✓ Auto-filled
@@ -3655,7 +4144,7 @@ function SignUpIndividualContent() {
                       htmlFor="mobile_number"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      Phone Number *
+                      Phone Number{reqMark("mobile_number", true)}
                     </label>
                     <div className="flex flex-col md:flex-row gap-3">
                       {/* Country Code Dropdown */}
@@ -3976,7 +4465,7 @@ function SignUpIndividualContent() {
 
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      ID Document Type *
+                      ID Document Type{reqMark("idDocumentType", true)}
                     </label>
 
                     {isLoadingDocumentTypes ? (
@@ -4061,7 +4550,7 @@ function SignUpIndividualContent() {
                   {/* Document Number */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      ID Document Number *
+                      ID Document Number{reqMark("idDocumentNumber", true)}
                     </label>
                     <input
                       type="text"
@@ -4099,13 +4588,13 @@ function SignUpIndividualContent() {
                   {/* Issuing Country - Using react-select */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      ID Issuing Country *
+                      ID Issuing Country{reqMark("idIssuedCountryCode", true)}
                     </label>
                     <Select
                       id="idIssuedCountryCode"
                       name="idIssuedCountryCode"
                       options={countries.map((country) => ({
-                        value: country.country_code,
+                        value: country.id,
                         label: country.name,
                       }))}
                       onChange={(selectedOption) => {
@@ -4118,7 +4607,7 @@ function SignUpIndividualContent() {
                       value={
                         countries
                           .map((country) => ({
-                            value: country.country_code,
+                            value: country.id,
                             label: country.name,
                           }))
                           .find(
@@ -4182,7 +4671,7 @@ function SignUpIndividualContent() {
                       htmlFor="document_issue_state"
                       className="block text-sm font-medium text-gray-700 mb-2"
                     >
-                      ID Issuing State
+                      ID Issuing State{reqMark("document_issue_state", false)}
                     </label>
                     <input
                       type="text"
@@ -4217,37 +4706,181 @@ function SignUpIndividualContent() {
                       )}
                   </div>
 
-                  {/* Issue Date */}
+                  {/* ID Issued Date */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      ID Expiry Date *
+                    <label
+                      htmlFor="idIssuedDate"
+                      className="block text-sm font-medium text-gray-700 mb-2"
+                    >
+                      ID Issued Date{reqMark("idIssuedDate", false)}
                     </label>
                     <input
                       type="date"
+                      id="idIssuedDate"
                       name="idIssuedDate"
+                      max={new Date().toISOString().split("T")[0]}
                       value={formik.values.idIssuedDate}
                       onChange={formik.handleChange}
                       onBlur={formik.handleBlur}
-                      className={`w-full px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${!formik.values.idIssuedDate &&
-                        formik.touched.idIssuedDate
+                      className={`w-full px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${formik.touched.idIssuedDate && formik.errors.idIssuedDate
                         ? "border-red-400 focus:ring-red-500/30 focus:border-red-500"
                         : "border-gray-200 focus:ring-blue-500/30 focus:border-blue-500"
                         } shadow-sm`}
                     />
-                    {formik.touched.idIssuedDate &&
-                      formik.errors.idIssuedDate && (
-                        <p className="text-red-500 text-xs mt-2">
-                          {formik.errors.idIssuedDate}
-                        </p>
-                      )}
+                    {formik.touched.idIssuedDate && formik.errors.idIssuedDate && (
+                      <p className="text-red-500 text-xs mt-2">{formik.errors.idIssuedDate}</p>
+                    )}
                   </div>
+
+                  {/* ID Expiry Date */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      ID Expiry Date{reqMark("expiryDate", true)}
+                    </label>
+                    <input
+                      type="date"
+                      name="expiryDate"
+                      value={formik.values.expiryDate}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      className={`w-full px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${!formik.values.expiryDate && formik.touched.expiryDate
+                        ? "border-red-400 focus:ring-red-500/30 focus:border-red-500"
+                        : "border-gray-200 focus:ring-blue-500/30 focus:border-blue-500"
+                        } shadow-sm`}
+                    />
+                    {formik.touched.expiryDate && formik.errors.expiryDate && (
+                      <p className="text-red-500 text-xs mt-2">
+                        {formik.errors.expiryDate}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Document Tag ID */}
+                  <div>
+                    <label
+                      htmlFor="id_document_tag_id"
+                      className="block text-sm font-medium text-gray-700 mb-2"
+                    >
+                      Document Tag{reqMark("id_document_tag_id", false)}
+                    </label>
+
+                    {documentUploadTagsLoading ? (
+                      <div className="flex items-center justify-center py-3 border border-gray-200 rounded-xl bg-gray-50">
+                        <RingLoader size={20} color="#3b82f6" />
+                        <span className="ml-2 text-gray-600">Loading document tags...</span>
+                      </div>
+                    ) : (
+                      <Select
+                        id="id_document_tag_id"
+                        name="id_document_tag_id"
+                        options={documentUploadTags.map((tag) => ({
+                          value: tag.id,
+                          label: tag.name || tag.title || tag.label || String(tag.id),
+                        }))}
+                        onChange={(selectedOption) => {
+                          formik.setFieldValue("id_document_tag_id", selectedOption?.value ?? "");
+                        }}
+                        onBlur={() => formik.setFieldTouched("id_document_tag_id", true)}
+                        value={
+                          documentUploadTags
+                            .map((tag) => ({
+                              value: tag.id,
+                              label: tag.name || tag.title || tag.label || String(tag.id),
+                            }))
+                            .find((opt) => opt.value === formik.values.id_document_tag_id) || null
+                        }
+                        isClearable={true}
+                        className="basic-single"
+                        classNamePrefix="select"
+                        placeholder="Select Document Tag"
+                        styles={{
+                          ...customStyles,
+                          control: (provided, state) => ({
+                            ...provided,
+                            minHeight: "52px",
+                            borderRadius: "12px",
+                            borderColor:
+                              formik.touched.id_document_tag_id && formik.errors.id_document_tag_id
+                                ? "#f87171"
+                                : "#e5e7eb",
+                            boxShadow: state.isFocused
+                              ? "0 0 0 3px rgba(59, 130, 246, 0.1)"
+                              : "none",
+                          }),
+                        }}
+                      />
+                    )}
+                    {formik.touched.id_document_tag_id && formik.errors.id_document_tag_id && (
+                      <p className="text-red-500 text-xs mt-2">{formik.errors.id_document_tag_id}</p>
+                    )}
+                  </div>
+
+                  {/* Document Description */}
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor="id_document_description"
+                      className="block text-sm font-medium text-gray-700 mb-2"
+                    >
+                      Document Description{reqMark("id_document_description", false)}
+                    </label>
+                    <input
+                      type="text"
+                      id="id_document_description"
+                      name="id_document_description"
+                      value={formik.values.id_document_description}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      placeholder="Enter document description"
+                      className={`w-full px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${formik.touched.id_document_description && formik.errors.id_document_description
+                        ? "border-red-400 focus:ring-red-500/30 focus:border-red-500"
+                        : "border-gray-200 focus:ring-blue-500/30 focus:border-blue-500"
+                        } shadow-sm`}
+                    />
+                    {formik.touched.id_document_description && formik.errors.id_document_description && (
+                      <p className="text-red-500 text-xs mt-2">{formik.errors.id_document_description}</p>
+                    )}
+                  </div>
+
+                  {/* Document Image */}
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor="document_image"
+                      className="block text-sm font-medium text-gray-700 mb-2"
+                    >
+                      Document Image{reqMark("document_image", false)}
+                    </label>
+                    <input
+                      type="file"
+                      id="document_image"
+                      name="document_image"
+                      accept="image/*,.pdf"
+                      onChange={(e) => {
+                        const file = e.currentTarget.files?.[0] || null;
+                        formik.setFieldValue("document_image", file);
+                      }}
+                      onBlur={() => formik.setFieldTouched("document_image", true)}
+                      className={`w-full px-4 py-3 border rounded-xl transition-all duration-200 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 ${formik.touched.document_image && formik.errors.document_image
+                        ? "border-red-400"
+                        : "border-gray-200"
+                        } shadow-sm`}
+                    />
+                    {formik.values.document_image && (
+                      <p className="text-xs text-green-600 mt-1.5">
+                        Selected: {formik.values.document_image.name}
+                      </p>
+                    )}
+                    {formik.touched.document_image && formik.errors.document_image && (
+                      <p className="text-red-500 text-xs mt-2">{formik.errors.document_image}</p>
+                    )}
+                  </div>
+
                   {/* 1. Tax Type Dropdown (Always Column 1) */}
                   <div>
                     <label
                       htmlFor="taxType"
                       className="block text-sm font-medium text-gray-700 mb-2"
                     >
-                      Tax Type *
+                      Tax Type{reqMark("taxType", true)}
                     </label>
 
                     {taxIdTypesLoading ? (
@@ -4380,7 +5013,7 @@ function SignUpIndividualContent() {
                       htmlFor="taxId"
                       className="block text-sm font-medium text-gray-700 mb-2"
                     >
-                      Tax ID *
+                      Tax ID{reqMark("taxId", true)}
                     </label>
                     <input
                       type="text"
@@ -4477,7 +5110,7 @@ function SignUpIndividualContent() {
                       htmlFor="password"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      Password *
+                      Password{reqMark("password", true)}
                     </label>
                     <div className="relative">
                       <input
@@ -4568,7 +5201,7 @@ function SignUpIndividualContent() {
                       htmlFor="confirmPassword"
                       className="block text-sm font-medium text-gray-700 mb-2.5"
                     >
-                      Confirm Password *
+                      Confirm Password{reqMark("confirmPassword", true)}
                     </label>
                     <div className="relative">
                       <input
@@ -4917,7 +5550,11 @@ function SignUpIndividualContent() {
 
             {isModalOpen && (
               <ErrorModal
-                message={errorMessage}
+                message={
+                  typeof errorMessage === "string"
+                    ? errorMessage
+                    : JSON.stringify(errorMessage)
+                }
                 onClose={() => setIsModalOpen(false)}
                 onConfirm={() => navigate("/")}
               />
