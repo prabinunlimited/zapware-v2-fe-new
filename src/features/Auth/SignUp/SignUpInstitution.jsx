@@ -62,9 +62,8 @@ import {
   fetchNationalities,
   setLocationStateData,
   setAccountType,
-  fetchIndustryTypes,
+  fetchIndustryTypesByVerticalAndBankAccounts,
   fetchIndustryTypeVerticals,
-  fetchIndustryTypesByVerticalId,
   clearFilteredIndustryTypes,
   selectIndustryTypeVerticals,
   selectIndustryTypeVerticalsLoading,
@@ -918,6 +917,28 @@ const Institution = () => {
 
   const locationStateData = location.state || {};
 
+  const loadIndustryTypes = useCallback(
+    (verticalId = null) => {
+      const bankAccountTypes =
+        locationStateData?.service_provide_ids?.length > 0
+          ? locationStateData.service_provide_ids
+          : localFormData?.service_provide_ids?.length > 0
+            ? localFormData.service_provide_ids
+            : null;
+
+      dispatch(
+        fetchIndustryTypesByVerticalAndBankAccounts({
+          industry_type_vertical_id:
+            verticalId !== "" && verticalId !== null && verticalId !== undefined
+              ? String(verticalId)
+              : null,
+          bank_account_types: bankAccountTypes,
+        }),
+      );
+    },
+    [dispatch, locationStateData?.service_provide_ids, localFormData?.service_provide_ids],
+  );
+
   const {
     service_provide_ids = [],
     referral_code = "",
@@ -1555,7 +1576,7 @@ const Institution = () => {
         dispatch(fetchCountries()),
         dispatch(fetchGenders()),
         dispatch(fetchNationalities()),
-        dispatch(fetchIndustryTypes()),
+        loadIndustryTypes(localFormData.industry_type_vertical || null),
         dispatch(fetchIndustryTypeVerticals()),
         dispatch(fetchTermsAndConditions()),
         dispatch(fetchInstitutionData()),
@@ -4907,11 +4928,9 @@ const Institution = () => {
                             })
                           );
 
-                          if (verticalId) {
-                            dispatch(fetchIndustryTypesByVerticalId(verticalId));
-                          } else {
-                            dispatch(clearFilteredIndustryTypes());
-                          }
+                          loadIndustryTypes(
+                            verticalId !== "" ? verticalId : null,
+                          );
                         }}
                         onBlur={handleBlur}
                         options={industryTypeVerticalOptions}
@@ -4927,13 +4946,15 @@ const Institution = () => {
                         label="Industry Type"
                         name="industry_type"
                         value={
-                          (values.industry_type_vertical
-                            ? activeIndustryTypeOptions
-                            : industryTypeOptions
-                          ).find(
-                            (opt) =>
-                              opt.value === values.industry_type?.toString()
-                          ) || null
+                          industryTypesByVerticalLoading
+                            ? null
+                            : (values.industry_type_vertical
+                              ? activeIndustryTypeOptions
+                              : industryTypeOptions
+                            ).find(
+                              (opt) =>
+                                opt.value === values.industry_type?.toString()
+                            ) || null
                         }
                         onChange={enhancedSelectChange(
                           "industry_type",
@@ -4941,15 +4962,22 @@ const Institution = () => {
                         )}
                         onBlur={handleBlur}
                         options={
-                          values.industry_type_vertical
-                            ? activeIndustryTypeOptions
-                            : industryTypeOptions
+                          industryTypesByVerticalLoading
+                            ? []
+                            : values.industry_type_vertical
+                              ? activeIndustryTypeOptions
+                              : industryTypeOptions
                         }
+                        isDisabled={industryTypesByVerticalLoading}
                         isLoading={industryTypesByVerticalLoading}
                         isClearable={true}
                         touched={touched.industry_type}
                         error={errors.industry_type}
-                        placeholder="Select Industry Type"
+                        placeholder={
+                          industryTypesByVerticalLoading
+                            ? "Loading industry types..."
+                            : "Select Industry Type"
+                        }
                       />
                     </div>
 
@@ -6400,7 +6428,7 @@ const Institution = () => {
                     {/* ========== PRINCIPAL ADDRESS ========== */}
                     <div className="mt-8">
                       <h3 className="text-lg font-medium mb-4 text-blue-600 border-b border-blue-200 pb-2">
-                        Principal Address
+                        Principal/Operating Address
                       </h3>
 
                       {/* Same as Registered Address Radio Buttons */}

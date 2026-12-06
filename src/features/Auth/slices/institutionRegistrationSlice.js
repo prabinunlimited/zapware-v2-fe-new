@@ -192,7 +192,15 @@ export const fetchInstitutionData = createAsyncThunk(
       const results = await Promise.allSettled([
         dispatch(fetchNAICSCodes()),
         dispatch(fetchBusinessTypes()),
-        dispatch(fetchIndustryTypes()),
+        dispatch(
+          fetchIndustryTypesByVerticalAndBankAccounts({
+            industry_type_vertical_id: null,
+            bank_account_types:
+              state.locationState?.service_provide_ids?.length > 0
+                ? state.locationState.service_provide_ids
+                : null,
+          }),
+        ),
         dispatch(fetchGenders()),
         dispatch(fetchNationalities()),
         dispatch(fetchCountries()),
@@ -371,32 +379,72 @@ export const fetchBusinessTypes = createAsyncThunk(
   },
 );
 
-export const fetchIndustryTypes = createAsyncThunk(
-  "institutionRegistration/fetchIndustryTypes",
-  async (_, { rejectWithValue }) => {
+export const fetchIndustryTypesByVerticalAndBankAccounts = createAsyncThunk(
+  "institutionRegistration/fetchIndustryTypesByVerticalAndBankAccounts",
+  async (
+    { industry_type_vertical_id = null, bank_account_types = null } = {},
+    { rejectWithValue },
+  ) => {
     try {
-      const response = await api.get("/industry-types");
+      const payload = {
+        industry_type_vertical_id:
+          industry_type_vertical_id !== "" &&
+            industry_type_vertical_id !== null &&
+            industry_type_vertical_id !== undefined
+            ? String(industry_type_vertical_id)
+            : null,
+        bank_account_types:
+          Array.isArray(bank_account_types) && bank_account_types.length > 0
+            ? bank_account_types
+            : null,
+      };
 
-      // Handle different response structures
-      let industryTypesData = [];
+      const response = await api.post(
+        "/industry-types-vertical-id-bank-accounts",
+        payload,
+      );
+
+      if (response.data?.status === "success" && response.data?.data) {
+        return Array.isArray(response.data.data)
+          ? response.data.data
+          : response.data.data.lists || [];
+      }
 
       if (Array.isArray(response.data)) {
-        industryTypesData = response.data;
-      } else if (response.data?.data && Array.isArray(response.data.data)) {
-        industryTypesData = response.data.data;
-      } else if (
+        return response.data;
+      }
+
+      if (response.data?.data && Array.isArray(response.data.data)) {
+        return response.data.data;
+      }
+
+      if (
         response.data?.industry_types &&
         Array.isArray(response.data.industry_types)
       ) {
-        industryTypesData = response.data.industry_types;
-      } else {
-        industryTypesData = [];
+        return response.data.industry_types;
       }
 
-      return industryTypesData;
+      return [];
     } catch (error) {
-      return rejectWithValue(error.message || "Failed to fetch industry types");
+      return rejectWithValue(
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to fetch industry types",
+      );
     }
+  },
+);
+
+export const fetchIndustryTypes = createAsyncThunk(
+  "institutionRegistration/fetchIndustryTypes",
+  async (_, { dispatch }) => {
+    return dispatch(
+      fetchIndustryTypesByVerticalAndBankAccounts({
+        industry_type_vertical_id: null,
+        bank_account_types: null,
+      }),
+    ).unwrap();
   },
 );
 
@@ -426,39 +474,6 @@ export const fetchIndustryTypeVerticals = createAsyncThunk(
         error.response?.data?.message ||
         error.message ||
         "Failed to fetch industry type verticals"
-      );
-    }
-  }
-);
-
-export const fetchIndustryTypesByVerticalId = createAsyncThunk(
-  "institutionRegistration/fetchIndustryTypesByVerticalId",
-  async (verticalId, { rejectWithValue }) => {
-    try {
-      const response = await api.get(
-        `/industry-types-vertical-id/${verticalId}`
-      );
-
-      if (response.data?.status === "success" && response.data?.data) {
-        return Array.isArray(response.data.data)
-          ? response.data.data
-          : response.data.data.lists || [];
-      }
-
-      if (Array.isArray(response.data)) {
-        return response.data;
-      }
-
-      if (response.data?.data && Array.isArray(response.data.data)) {
-        return response.data.data;
-      }
-
-      return [];
-    } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.message ||
-        error.message ||
-        "Failed to fetch industry types by vertical"
       );
     }
   }
@@ -1964,17 +1979,33 @@ const institutionRegistrationSlice = createSlice({
       .addCase(fetchBusinessTypes.rejected, (state, action) => {
         state.error = action.payload;
       })
-
-      // Industry Types
-      .addCase(fetchIndustryTypes.pending, (state) => {
-        // Optional: Add loading state if needed
-      })
-      .addCase(fetchIndustryTypes.fulfilled, (state, action) => {
-        state.industryTypes = action.payload;
-      })
-      .addCase(fetchIndustryTypes.rejected, (state, action) => {
+      
+     // Industry Types by Vertical ID & Bank Accounts
+     .addCase(
+      fetchIndustryTypesByVerticalAndBankAccounts.pending,
+      (state) => {
+        state.industryTypesByVerticalLoading = true;
         state.industryTypes = [];
-      })
+        state.filteredIndustryTypes = [];
+      },
+    )
+      .addCase(
+        fetchIndustryTypesByVerticalAndBankAccounts.fulfilled,
+        (state, action) => {
+          state.industryTypesByVerticalLoading = false;
+          state.industryTypes = action.payload;
+          state.filteredIndustryTypes = action.payload;
+        },
+      )
+      .addCase(
+        fetchIndustryTypesByVerticalAndBankAccounts.rejected,
+        (state) => {
+          state.industryTypesByVerticalLoading = false;
+          state.industryTypes = [];
+          state.filteredIndustryTypes = [];
+        },
+      )
+
 
       // Industry Type Verticals
       .addCase(fetchIndustryTypeVerticals.pending, (state) => {
@@ -1987,19 +2018,6 @@ const institutionRegistrationSlice = createSlice({
       .addCase(fetchIndustryTypeVerticals.rejected, (state) => {
         state.industryTypeVerticalsLoading = false;
         state.industryTypeVerticals = [];
-      })
-
-      // Industry Types by Vertical ID
-      .addCase(fetchIndustryTypesByVerticalId.pending, (state) => {
-        state.industryTypesByVerticalLoading = true;
-      })
-      .addCase(fetchIndustryTypesByVerticalId.fulfilled, (state, action) => {
-        state.industryTypesByVerticalLoading = false;
-        state.filteredIndustryTypes = action.payload;
-      })
-      .addCase(fetchIndustryTypesByVerticalId.rejected, (state) => {
-        state.industryTypesByVerticalLoading = false;
-        state.filteredIndustryTypes = [];
       })
 
       // Institution Types

@@ -20,8 +20,13 @@ import SuccessModal from "../../../components/PopupModal/SuccessModal";
 import RegistrationLayout from "../../../components/ProgressBar/RegistrationLayout";
 import SSNConfirmationPopup from "../../../components/PopupModal/SSNConfirmationPopup";
 import {
-  fetchIndustryTypes, selectIndustryTypes, fetchDocumentUploadTags,
-  selectDocumentUploadTags, selectDocumentUploadTagsLoading,
+  fetchIndustryTypesByVerticalAndBankAccounts,
+  selectIndustryTypes,
+  selectFilteredIndustryTypes,
+  selectIndustryTypesByVerticalLoading,
+  fetchDocumentUploadTags,
+  selectDocumentUploadTags,
+  selectDocumentUploadTagsLoading,
 } from '../slices/institutionRegistrationSlice';
 
 // Redux imports
@@ -825,8 +830,6 @@ function SignUpIndividualContent() {
 
   const [industryTypeVerticals, setIndustryTypeVerticals] = useState([]);
   const [industryTypeVerticalsLoading, setIndustryTypeVerticalsLoading] = useState(false);
-  const [filteredIndustryTypes, setFilteredIndustryTypes] = useState([]);
-  const [industryTypesByVerticalLoading, setIndustryTypesByVerticalLoading] = useState(false);
 
   const [mandatoryFieldRules, setMandatoryFieldRules] = useState({});
 
@@ -943,6 +946,8 @@ function SignUpIndividualContent() {
   const zipLookup = useSelector(selectZipLookup);
 
   const industryTypes = useSelector(selectIndustryTypes) || [];
+  const filteredIndustryTypes = useSelector(selectFilteredIndustryTypes) || [];
+  const industryTypesByVerticalLoading = useSelector(selectIndustryTypesByVerticalLoading);
   const documentUploadTags = useSelector(selectDocumentUploadTags) || [];
   const documentUploadTagsLoading = useSelector(selectDocumentUploadTagsLoading);
 
@@ -1300,42 +1305,24 @@ function SignUpIndividualContent() {
   const handleIndustryTypeChange = (selectedOption) => {
     formik.setFieldValue("industry_type", selectedOption?.value ?? "");
   };
-  const handleIndustryTypeVerticalChange = async (selectedOption) => {
+  const handleIndustryTypeVerticalChange = (selectedOption) => {
     const verticalId = selectedOption?.value ?? "";
     formik.setFieldValue("industry_type_vertical", verticalId);
     formik.setFieldValue("industry_type", "");
-    setFilteredIndustryTypes([]);
 
-    if (!verticalId) {
-      return;
-    }
+    const resolvedAccountOptions =
+      Array.isArray(service_provide_ids) && service_provide_ids.length > 0
+        ? service_provide_ids
+        : Array.isArray(selectedAccounts) && selectedAccounts.length > 0
+          ? selectedAccounts
+          : null;
 
-    try {
-      setIndustryTypesByVerticalLoading(true);
-      const token = localStorage.getItem("bearertoken");
-      const res = await axios.get(
-        `${API_URL}/industry-types-vertical-id/${verticalId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (res.data?.data && Array.isArray(res.data.data)) {
-        setFilteredIndustryTypes(res.data.data);
-      } else if (Array.isArray(res.data)) {
-        setFilteredIndustryTypes(res.data);
-      } else {
-        setFilteredIndustryTypes([]);
-      }
-    } catch (error) {
-      console.error("Failed to fetch industry types by vertical:", error);
-      setFilteredIndustryTypes([]);
-    } finally {
-      setIndustryTypesByVerticalLoading(false);
-    }
+    dispatch(
+      fetchIndustryTypesByVerticalAndBankAccounts({
+        industry_type_vertical_id: verticalId !== "" ? String(verticalId) : null,
+        bank_account_types: resolvedAccountOptions,
+      })
+    );
   };
 
   const handleSourceOfIncomeChange = (selectedOption) => {
@@ -1795,7 +1782,15 @@ function SignUpIndividualContent() {
           dispatch(fetchNationalities()).unwrap().catch(() => []),
           dispatch(fetchIdDocumentTypes()).unwrap().catch(() => []),
           dispatch(fetchTermsAndConditions()).unwrap().catch(() => []),
-          dispatch(fetchIndustryTypes()).unwrap().catch(() => []),
+          dispatch(
+            fetchIndustryTypesByVerticalAndBankAccounts({
+              industry_type_vertical_id: null,
+              bank_account_types:
+                resolvedAccountOptions.length > 0 ? resolvedAccountOptions : null,
+            })
+          )
+            .unwrap()
+            .catch(() => []),
           dispatch(fetchDocumentUploadTags()).unwrap().catch(() => []),
           axios
             .get(`${API_URL}/customers/fetch-occupation`, {
