@@ -58,6 +58,20 @@ import {
   selectIdDocumentTypesLoading,
 } from "../../features/Auth/slices/signupSlice"
 
+import {
+  fetchIscoCodes,
+  fetchTaxIdTypes,
+  fetchDocumentUploadTags,
+  fetchIndustryTypeVerticals,
+  fetchIndustryTypesByVerticalAndBankAccounts,
+  selectIscoCodes,
+  selectTaxIdTypes,
+  selectDocumentUploadTags,
+  selectIndustryTypeVerticals,
+  selectFilteredIndustryTypes,
+  selectIndustryTypesByVerticalLoading,
+} from "../../features/Auth/slices/institutionRegistrationSlice";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 const defaultProfileData = {
@@ -94,6 +108,19 @@ const defaultProfileData = {
   id_issuing_country_id: "",
   id_expiry_date: "",
   id_issue_date: "",
+  isco_code_id: "",
+  source_of_income_id: "",
+  employment_status_id: "",
+  employer_name: "",
+  document_issue_state: "",
+  id_document_tag_id: "",
+  id_document_description: "",
+  house_number: "",
+  tax_id_type_id: "",
+  tax_id: "",
+  industry_type_vertical_id: "",
+  industry_type_id: "",
+  designation: "",
 };
 
 // Expired ID & Missing Document Modal
@@ -335,6 +362,15 @@ const Profile = () => {
 
   const idDocumentTypes = useSelector(selectIdDocumentTypes) || [];
   const idDocumentTypesLoading = useSelector(selectIdDocumentTypesLoading);
+
+  const iscoCodes = useSelector(selectIscoCodes) || [];
+  const taxIdTypes = useSelector(selectTaxIdTypes) || [];
+  const documentUploadTags = useSelector(selectDocumentUploadTags) || [];
+  const industryTypeVerticals = useSelector(selectIndustryTypeVerticals) || [];
+  const industryTypesFiltered = useSelector(selectFilteredIndustryTypes) || [];
+  const industryTypesLoading = useSelector(selectIndustryTypesByVerticalLoading);
+  const [employmentStatuses, setEmploymentStatuses] = useState([]);
+  const [incomeSources, setIncomeSources] = useState([]);
 
   const [selectedSendingCountries, setSelectedSendingCountries] = useState([]);
   const [selectedReceivingCountries, setSelectedReceivingCountries] = useState([]);
@@ -880,6 +916,19 @@ const Profile = () => {
         id_issuing_country_id: profileData.id_document_type_country_id || "",
         id_expiry_date: profileData.id_document_expiry_date || "",
         id_issue_date: profileData.id_document_issue_date || "",
+        isco_code_id: profileData.isco_code_id || "",
+        source_of_income_id: profileData.source_of_income_id || "",
+        employment_status_id: profileData.employment_status_id || "",
+        employer_name: profileData.employer_name || "",
+        document_issue_state: profileData.document_issue_state || "",
+        id_document_tag_id: profileData.id_document_tag_id || "",
+        id_document_description: profileData.id_document_description || "",
+        house_number: profileData.house_number || "",
+        tax_id_type_id: profileData.tax_id_type_id || "",
+        tax_id: profileData.tax_id || "",
+        industry_type_vertical_id: profileData.industry_type_vertical_id || "",
+        industry_type_id: profileData.industry_type || "",
+        designation: profileData.designation || "",
       });
     }
   }, [profileData]);
@@ -944,6 +993,38 @@ const Profile = () => {
       dispatch(fetchIdDocumentTypes());
     }
   }, [isIndividualAccount, idDocumentTypes.length, dispatch]);
+
+  // Fetch extra KYC dropdown data (individual accounts only)
+  useEffect(() => {
+    if (!isIndividualAccount || !bearertoken) return;
+    dispatch(fetchIscoCodes());
+    dispatch(fetchTaxIdTypes());
+    dispatch(fetchDocumentUploadTags());
+    dispatch(fetchIndustryTypeVerticals());
+
+    const toArray = (d) =>
+      Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
+    const headers = { Authorization: `Bearer ${bearertoken}` };
+    axios
+      .get(`${API_URL}/employment-status`, { headers })
+      .then((r) => setEmploymentStatuses(toArray(r.data)))
+      .catch(() => setEmploymentStatuses([]));
+    axios
+      .get(`${API_URL}/fetch-income`, { headers })
+      .then((r) => setIncomeSources(toArray(r.data)))
+      .catch(() => setIncomeSources([]));
+  }, [isIndividualAccount, bearertoken, dispatch]);
+
+  // Industry types depend on selected vertical
+  useEffect(() => {
+    if (!isIndividualAccount || !isEditing) return;
+    dispatch(
+      fetchIndustryTypesByVerticalAndBankAccounts({
+        industry_type_vertical_id: editableData.industry_type_vertical_id || null,
+        bank_account_types: null,
+      })
+    );
+  }, [isIndividualAccount, isEditing, editableData.industry_type_vertical_id, dispatch]);
 
   // Sync selected occupation once data + profile are both loaded
   useEffect(() => {
@@ -1098,6 +1179,19 @@ const Profile = () => {
         id_issuing_country_id: profileData?.id_document_type_country_id || "",
         id_expiry_date: profileData?.id_document_expiry_date || "",
         id_issue_date: profileData.id_document_issue_date || "",
+        isco_code_id: profileData?.isco_code_id || "",
+        source_of_income_id: profileData?.source_of_income_id || "",
+        employment_status_id: profileData?.employment_status_id || "",
+        employer_name: profileData?.employer_name || "",
+        document_issue_state: profileData?.document_issue_state || "",
+        id_document_tag_id: profileData?.id_document_tag_id || "",
+        id_document_description: profileData?.id_document_description || "",
+        house_number: profileData?.house_number || "",
+        tax_id_type_id: profileData?.tax_id_type_id || "",
+        tax_id: profileData?.tax_id || "",
+        industry_type_vertical_id: profileData?.industry_type_vertical_id || "",
+        industry_type_id: profileData?.industry_type || "",
+        designation: profileData?.designation || "",
       });
       if (profileData?.occupation_id) {
         const occ = occupations.find((o) => o.id === profileData.occupation_id);
@@ -2291,6 +2385,19 @@ const Profile = () => {
             : null,
           id_issue_date: editableData.id_issue_date,
           id_expiry_date: editableData.id_expiry_date,
+          isco_code_id: editableData.isco_code_id || null,
+          source_of_income_id: editableData.source_of_income_id || null,
+          employment_status_id: editableData.employment_status_id || null,
+          employer_name: editableData.employer_name,
+          id_issuing_state: editableData.document_issue_state,
+          id_document_tag_id: editableData.id_document_tag_id || null,
+          id_document_description: editableData.id_document_description,
+          house_number: editableData.house_number,
+          tax_id_type_id: editableData.tax_id_type_id || null,
+          tax_id: editableData.tax_id,
+          industry_type_vertical_id: editableData.industry_type_vertical_id || null,
+          industry_type_id: editableData.industry_type_id || null,
+          designation: editableData.designation,
           updated_user_type: "customer",
           updated_user_id: authCustomerId ? parseInt(authCustomerId, 10) : null,
         };
@@ -2558,6 +2665,68 @@ const Profile = () => {
 
   // Use profile data from Redux with fallbacks
   const displayProfileData = profileData || defaultProfileData;
+
+  const optLabel = (o) =>
+    o.code && (o.name || o.title || o.description)
+      ? `${o.code} - ${o.name || o.title || o.description}`
+      : o.name || o.label || o.title || o.description || o.code || String(o.id);
+  const toOpts = (arr) => (arr || []).map((o) => ({ value: o.id, label: optLabel(o) }));
+
+  const handleSelectField = (name) => (opt) => {
+    setEditableData((prev) => ({
+      ...prev,
+      [name]: opt?.value || "",
+      ...(name === "industry_type_vertical_id" ? { industry_type_id: "" } : {}),
+    }));
+  };
+
+  const renderTextField = (label, name, placeholder = "") => (
+    <div>
+      <label className="block text-xs text-gray-500 mb-1">{label}</label>
+      {isEditing ? (
+        <input
+          name={name}
+          value={editableData[name] || ""}
+          onChange={handleInputChange}
+          placeholder={placeholder || label}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+      ) : (
+        <span className="text-sm font-medium text-gray-800 block py-2">
+          {displayProfileData[name] || "N/A"}
+        </span>
+      )}
+    </div>
+  );
+
+  const renderSelectField = (label, name, options, displayKey, isLoading = false) => {
+    const current =
+      options.find((o) => String(o.value) === String(editableData[name])) || null;
+    return (
+      <div>
+        <label className="block text-xs text-gray-500 mb-1">{label}</label>
+        {isEditing ? (
+          <Select
+            options={options}
+            value={current}
+            onChange={handleSelectField(name)}
+            placeholder={`Select ${label.toLowerCase()}`}
+            isSearchable
+            isClearable
+            isLoading={isLoading}
+            isDisabled={isLoading}
+            loadingMessage={() => "Loading..."}
+            classNamePrefix="react-select"
+          />
+        ) : (
+          <span className="text-sm font-medium text-gray-800 block py-2">
+            {displayProfileData[displayKey] || "N/A"}
+          </span>
+        )}
+      </div>
+    );
+  };
+
 
   const renderTabContent = () => {
     // If no tabs are available (individual account), show appropriate message
@@ -5040,6 +5209,23 @@ const Profile = () => {
                           </button>
                         </div>
                       )}
+                    </>
+                  )}
+
+                  {isIndividualAccount && (
+                    <>
+                      {renderSelectField("ISCO Code", "isco_code_id", toOpts(iscoCodes), "isco_code_name")}
+                      {renderSelectField("Source of Income", "source_of_income_id", toOpts(incomeSources), "source_of_income_name")}
+                      {renderSelectField("Employment Status", "employment_status_id", toOpts(employmentStatuses), "employment_status_name")}
+                      {renderTextField("Employer Name", "employer_name")}
+                      {renderTextField("Designation", "designation")}
+                      {renderSelectField("Industry Type Vertical", "industry_type_vertical_id", toOpts(industryTypeVerticals), "industry_type_vertical_name")}
+                      {renderSelectField("Industry Type", "industry_type_id", toOpts(industryTypesFiltered), "industry_type_name", industryTypesLoading)}
+                      {renderTextField("House Number", "house_number")}
+                      {renderTextField("ID Issuing State", "document_issue_state")}
+                      {renderSelectField("Document Tag", "id_document_tag_id", toOpts(documentUploadTags), "document_upload_tag_name")}
+                      {renderTextField("Document Description", "id_document_description")}
+                      {renderSelectField("Tax ID Type", "tax_id_type_id", toOpts(taxIdTypes), "tax_id_type_name")}
                     </>
                   )}
 
