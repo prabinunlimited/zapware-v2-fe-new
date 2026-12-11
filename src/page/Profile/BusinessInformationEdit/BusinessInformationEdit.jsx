@@ -31,6 +31,14 @@ import {
     selectEmployeesNumberLoading,
     fetchIndustryTypes,
     selectIndustryTypes,
+    fetchIndustryTypeVerticals,
+    selectIndustryTypeVerticals,
+    selectIndustryTypeVerticalsLoading,
+    fetchIndustryTypesByVerticalAndBankAccounts,
+    selectIndustryTypesByVerticalLoading,
+    fetchTaxIdTypes,
+    selectTaxIdTypes,
+    selectTaxIdTypesLoading,
 } from '../../../features/Auth/slices/institutionRegistrationSlice';
 
 import { SuccessModal, ErrorModal } from '../Common/StatusModal'
@@ -256,6 +264,13 @@ const BusinessInformationEdit = () => {
     // NEW: Industry Types
     const industryTypes = useSelector(selectIndustryTypes);
 
+    const industryTypeVerticals = useSelector(selectIndustryTypeVerticals);
+    const industryTypeVerticalsLoading = useSelector(selectIndustryTypeVerticalsLoading);
+    const industryTypesByVerticalLoading = useSelector(selectIndustryTypesByVerticalLoading);
+
+    const taxIdTypes = useSelector(selectTaxIdTypes);
+    const taxIdTypesLoading = useSelector(selectTaxIdTypesLoading);
+
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
     const [showErrorModal, setShowErrorModal] = useState(false);
@@ -271,6 +286,7 @@ const BusinessInformationEdit = () => {
         registration_number: "",
         business_alias: "",
         business_type: "",
+        industry_type_vertical: "",
         industry_type: "",
         annual_equivalent_amount_currency: "",
         annual_equivalent_amount: "",
@@ -279,6 +295,8 @@ const BusinessInformationEdit = () => {
         trading_names_list: [],
         business_website_social_media: "",
         trust_purpose: "",
+        tax_id_type_id: "",
+        tax_id_type_other: "",
         tax_id: "",
         business_model_overview: "",
         business_size: "",
@@ -335,7 +353,7 @@ const BusinessInformationEdit = () => {
     useEffect(() => {
         const fetchBusinessInfo = async () => {
             try {
-                const customerUuid = localStorage.getItem('customerUuid');
+                const customerUuid = localStorage.getItem('customer_uuid');
                 if (!customerUuid) {
                     throw new Error('Customer UUID not found');
                 }
@@ -347,6 +365,8 @@ const BusinessInformationEdit = () => {
 
                 if (response.data && response.data.data) {
                     const data = response.data.data;
+                    const savedVerticalId = data.industry_type_vertical_id || data.industry_type_vertical || "";
+
                     setFormData({
                         institution_account_type_id: data.institution_account_type_id || "",
                         institution_type_id: data.institution_type_id || "",
@@ -354,6 +374,7 @@ const BusinessInformationEdit = () => {
                         registration_number: data.registration_number || "",
                         business_alias: data.business_alias || "",
                         business_type: data.business_type || "",
+                        industry_type_vertical: savedVerticalId,
                         industry_type: data.industry_type_id || data.industry_type || "",
                         annual_equivalent_amount_currency: data.annual_equivalent_amount_currency || "",
                         annual_equivalent_amount: data.annual_equivalent_amount || "",
@@ -362,6 +383,8 @@ const BusinessInformationEdit = () => {
                         trading_names_list: data.trading_names_list || [],
                         business_website_social_media: data.business_website_social_media || "",
                         trust_purpose: data.trust_purpose || "",
+                        tax_id_type_id: data.tax_id_type_id || "",
+                        tax_id_type_other: data.tax_id_type_other || "",
                         tax_id: data.tax_id || "",
                         business_model_overview: data.business_model_overview || "",
                         business_size: data.business_size || "",
@@ -380,8 +403,16 @@ const BusinessInformationEdit = () => {
                         sender_types: data.sender_types || "",
                         sender_types_other: data.sender_types_other || "",
                         sender_industries_top_5: data.sender_industries_top_5 || "",
-                        countries_to_receive_funds_from: data.countries_to_receive_funds_from || [],
-                        countries_to_send_funds_to: data.countries_to_send_funds_to || [],
+                        countries_to_receive_funds_from: (
+                            data.customer_receiving_funds_countries ||
+                            data.countries_to_receive_funds_from ||
+                            []
+                        ).map(item => (typeof item === 'object' ? item.id : item)),
+                        countries_to_send_funds_to: (
+                            data.customer_sending_countries ||
+                            data.countries_to_send_funds_to ||
+                            []
+                        ).map(item => (typeof item === 'object' ? item.id : item)),
                         expected_frequency_payments_in: data.expected_frequency_payments_in || "",
                         expected_avg_payments_in_currency: data.expected_avg_payments_in_currency || "",
                         expected_avg_payments_in_amount: data.expected_avg_payments_in_amount || "",
@@ -410,6 +441,15 @@ const BusinessInformationEdit = () => {
                         company_phone_number: data.company_phone_number || "",
                         companyphone_countrycode: data.companyphone_countrycode || "",
                     });
+
+                    if (savedVerticalId) {
+                        dispatch(
+                            fetchIndustryTypesByVerticalAndBankAccounts({
+                                industry_type_vertical_id: savedVerticalId,
+                                bank_account_types: null,
+                            })
+                        );
+                    }
                 }
             } catch (error) {
                 console.error('Error fetching business info:', error);
@@ -423,9 +463,11 @@ const BusinessInformationEdit = () => {
             try {
                 await dispatch(fetchCountries());
                 await dispatch(fetchInstitutionAccountTypes());
-                await dispatch(fetchInstitutionTypes()); // NEW: Fetch institution types
-                await dispatch(fetchEmployeesNumberTypes()); // NEW: Fetch employees number types
-                await dispatch(fetchIndustryTypes()); // NEW: Fetch industry types
+                await dispatch(fetchInstitutionTypes());
+                await dispatch(fetchEmployeesNumberTypes());
+                await dispatch(fetchIndustryTypeVerticals());
+                await dispatch(fetchIndustryTypes());
+                await dispatch(fetchTaxIdTypes());
             } catch (error) {
                 console.error('Error fetching dropdown data:', error);
             }
@@ -517,7 +559,7 @@ const BusinessInformationEdit = () => {
         setErrors({});
 
         try {
-            const customerUuid = localStorage.getItem('customerUuid');
+            const customerUuid = localStorage.getItem('customer_uuid');
             const authCustomerId = localStorage.getItem('authcustomer_id');
             if (!customerUuid) {
                 throw new Error('Customer UUID not found');
@@ -534,8 +576,8 @@ const BusinessInformationEdit = () => {
                 institution_type_id: formData.institution_type_id ? parseInt(formData.institution_type_id) : null,
                 business_name: formData.institution_name, // Map institution_name to business_name
                 registration_number: formData.registration_number,
+                industry_type_vertical_id: formData.industry_type_vertical ? parseInt(formData.industry_type_vertical) : null,
                 industry_type_id: formData.industry_type ? parseInt(formData.industry_type) : null,
-                purpose_of_account: formData.purpose_of_account,
 
                 // Registered Address
                 registered_country_id: formData.registered_address_street_country ? parseInt(formData.registered_address_street_country) : null,
@@ -559,6 +601,8 @@ const BusinessInformationEdit = () => {
                 social_media_website: formData.business_website_social_media || formData.business_website,
 
                 // Tax & Compliance
+                tax_id_type_id: formData.tax_id_type_id ? parseInt(formData.tax_id_type_id) : null,
+                tax_id_type_other: isOtherTaxIdType ? formData.tax_id_type_other : null,
                 tax_id: formData.tax_id,
                 is_pep_associated: formData.pep_associated === "1" ? 1 : 0,
                 date_incorporation: formData.date_incorporation,
@@ -689,6 +733,45 @@ const BusinessInformationEdit = () => {
             label: type.name || type.label || type.industry_type,
         }));
     }, [industryTypes]);
+
+    const industryTypeVerticalOptions = useMemo(() => {
+        if (!industryTypeVerticals || !Array.isArray(industryTypeVerticals)) return [];
+        return industryTypeVerticals.map(item => ({
+            value: item.id,
+            label: item.name || item.label || item.vertical_name,
+        }));
+    }, [industryTypeVerticals]);
+
+    const taxIdTypeOptions = useMemo(() => {
+        const apiOptions = Array.isArray(taxIdTypes)
+            ? taxIdTypes.map(item => {
+                if (typeof item === 'string') {
+                    return { value: item, label: item };
+                }
+                return {
+                    value: item.id ?? item.name,
+                    label: item.name || item.label || item.tax_id_type,
+                };
+            })
+            : [];
+
+        const hasOther = apiOptions.some(
+            opt =>
+                String(opt.label).toLowerCase() === 'other' ||
+                String(opt.label).toLowerCase() === 'others'
+        );
+
+        return hasOther ? apiOptions : [...apiOptions, { value: 'Other', label: 'Other' }];
+    }, [taxIdTypes]);
+
+    const isOtherTaxIdType = useMemo(() => {
+        if (!formData.tax_id_type_id) return false;
+        if (String(formData.tax_id_type_id).toLowerCase() === 'other') return true;
+        const selected = taxIdTypeOptions.find(opt => opt.value === formData.tax_id_type_id);
+        const label = String(selected?.label || '').toLowerCase();
+        return label === 'other' || label === 'others';
+    }, [formData.tax_id_type_id, taxIdTypeOptions]);
+
 
     const businessSizeOptions = useMemo(() => [
         { value: 'startup', label: 'Startup' },
@@ -914,19 +997,55 @@ const BusinessInformationEdit = () => {
                             />
                         </div>
 
-                        {/* Industry Type & Annual Currency */}
+                        {/* Industry Type Vertical & Industry Type */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <CustomSelect
+                                id="industry_type_vertical"
+                                label="Industry Type Vertical"
+                                options={industryTypeVerticalOptions}
+                                value={industryTypeVerticalOptions.find(opt => opt.value === formData.industry_type_vertical) || null}
+                                onChange={(option) => {
+                                    const verticalId = option?.value ?? "";
+                                    setFormData(prev => ({
+                                        ...prev,
+                                        industry_type_vertical: verticalId,
+                                        industry_type: "",
+                                    }));
+                                    setTouched(prev => ({ ...prev, industry_type_vertical: true }));
+                                    dispatch(
+                                        fetchIndustryTypesByVerticalAndBankAccounts({
+                                            industry_type_vertical_id: verticalId || null,
+                                            bank_account_types: null,
+                                        })
+                                    );
+                                }}
+                                touched={touched.industry_type_vertical}
+                                error={errors.industry_type_vertical}
+                                required={true}
+                                isLoading={industryTypeVerticalsLoading}
+                                isClearable={true}
+                                placeholder="Select industry type vertical"
+                            />
                             <CustomSelect
                                 id="industry_type"
                                 label="Industry Type"
-                                options={industryTypeOptions} // CHANGED: Using industryTypeOptions
-                                value={industryTypeOptions.find(opt => opt.value === formData.industry_type)}
+                                options={industryTypeOptions}
+                                value={industryTypeOptions.find(opt => opt.value === formData.industry_type) || null}
                                 onChange={handleSelectChange('industry_type')}
                                 touched={touched.industry_type}
                                 error={errors.industry_type}
                                 required={true}
-                                placeholder="Select industry type"
+                                isLoading={industryTypesByVerticalLoading}
+                                placeholder={
+                                    industryTypesByVerticalLoading
+                                        ? "Loading industry types..."
+                                        : "Select industry type"
+                                }
                             />
+                        </div>
+
+                        {/* Annual Currency & Annual Equivalent Amount */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <CustomSelect
                                 id="annual_equivalent_amount_currency"
                                 label="Annual Equivalent Amount Currency"
@@ -938,10 +1057,6 @@ const BusinessInformationEdit = () => {
                                 required={false}
                                 placeholder="Select currency"
                             />
-                        </div>
-
-                        {/* Annual Equivalent Amount & Purpose of Account */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
                                 id="annual_equivalent_amount"
                                 label="Annual Equivalent Amount"
@@ -956,20 +1071,22 @@ const BusinessInformationEdit = () => {
                                 required={false}
                                 placeholder="e.g., 1000000.00"
                             />
-                            <FormField
-                                id="purpose_of_account"
-                                label="Purpose of Account"
-                                name="purpose_of_account"
-                                value={formData.purpose_of_account}
-                                onChange={handleChange('purpose_of_account')}
-                                onBlur={() => setTouched(prev => ({ ...prev, purpose_of_account: true }))}
-                                onFocus={() => setActiveField('purpose_of_account')}
-                                touched={touched.purpose_of_account}
-                                error={errors.purpose_of_account}
-                                required={false}
-                                placeholder="e.g., Business transactions, International payments"
-                            />
                         </div>
+
+                        {/* Purpose of Account */}
+                        <FormField
+                            id="purpose_of_account"
+                            label="Purpose of Account"
+                            name="purpose_of_account"
+                            value={formData.purpose_of_account}
+                            onChange={handleChange('purpose_of_account')}
+                            onBlur={() => setTouched(prev => ({ ...prev, purpose_of_account: true }))}
+                            onFocus={() => setActiveField('purpose_of_account')}
+                            touched={touched.purpose_of_account}
+                            error={errors.purpose_of_account}
+                            required={false}
+                            placeholder="e.g., Business transactions, International payments"
+                        />
 
                         {/* Number of Trading Names & Trading Names List */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1055,21 +1172,104 @@ const BusinessInformationEdit = () => {
                                 />
                             </motion.div>
                         )}
+                        {/* Tax ID Type, Conditional Other Input & Tax ID */}
+                        {isOtherTaxIdType ? (
+                            <>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <CustomSelect
+                                        id="tax_id_type_id"
+                                        label="Tax ID Type"
+                                        options={taxIdTypeOptions}
+                                        value={taxIdTypeOptions.find(opt => opt.value === formData.tax_id_type_id) || null}
+                                        onChange={(option) => {
+                                            const selectedVal = option?.value ?? "";
+                                            const label = String(option?.label || "").toLowerCase();
+                                            const isOther = label === "other" || label === "others";
+                                            setFormData(prev => ({
+                                                ...prev,
+                                                tax_id_type_id: selectedVal,
+                                                tax_id_type_other: isOther ? prev.tax_id_type_other : "",
+                                            }));
+                                            setTouched(prev => ({ ...prev, tax_id_type_id: true }));
+                                        }}
+                                        touched={touched.tax_id_type_id}
+                                        error={errors.tax_id_type_id}
+                                        required={false}
+                                        isLoading={taxIdTypesLoading}
+                                        isClearable={true}
+                                        placeholder="Select tax ID type"
+                                    />
 
-                        {/* Tax ID */}
-                        <FormField
-                            id="tax_id"
-                            label="Tax ID"
-                            name="tax_id"
-                            value={formData.tax_id}
-                            onChange={handleChange('tax_id')}
-                            onBlur={() => setTouched(prev => ({ ...prev, tax_id: true }))}
-                            onFocus={() => setActiveField('tax_id')}
-                            touched={touched.tax_id}
-                            error={errors.tax_id}
-                            required={false}
-                            placeholder="XX-XXXXXXX or Tax Registration Number"
-                        />
+                                    <FormField
+                                        id="tax_id_type_other"
+                                        label="Specify Other Tax ID Type"
+                                        name="tax_id_type_other"
+                                        value={formData.tax_id_type_other}
+                                        onChange={handleChange('tax_id_type_other')}
+                                        onBlur={() => setTouched(prev => ({ ...prev, tax_id_type_other: true }))}
+                                        onFocus={() => setActiveField('tax_id_type_other')}
+                                        touched={touched.tax_id_type_other}
+                                        error={errors.tax_id_type_other}
+                                        required={true}
+                                        placeholder="Enter tax ID type"
+                                    />
+                                </div>
+
+                                <FormField
+                                    id="tax_id"
+                                    label="Tax ID"
+                                    name="tax_id"
+                                    value={formData.tax_id}
+                                    onChange={handleChange('tax_id')}
+                                    onBlur={() => setTouched(prev => ({ ...prev, tax_id: true }))}
+                                    onFocus={() => setActiveField('tax_id')}
+                                    touched={touched.tax_id}
+                                    error={errors.tax_id}
+                                    required={false}
+                                    placeholder="XX-XXXXXXX or Tax Registration Number"
+                                />
+                            </>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <CustomSelect
+                                    id="tax_id_type_id"
+                                    label="Tax ID Type"
+                                    options={taxIdTypeOptions}
+                                    value={taxIdTypeOptions.find(opt => opt.value === formData.tax_id_type_id) || null}
+                                    onChange={(option) => {
+                                        const selectedVal = option?.value ?? "";
+                                        const label = String(option?.label || "").toLowerCase();
+                                        const isOther = label === "other" || label === "others";
+                                        setFormData(prev => ({
+                                            ...prev,
+                                            tax_id_type_id: selectedVal,
+                                            tax_id_type_other: isOther ? prev.tax_id_type_other : "",
+                                        }));
+                                        setTouched(prev => ({ ...prev, tax_id_type_id: true }));
+                                    }}
+                                    touched={touched.tax_id_type_id}
+                                    error={errors.tax_id_type_id}
+                                    required={false}
+                                    isLoading={taxIdTypesLoading}
+                                    isClearable={true}
+                                    placeholder="Select tax ID type"
+                                />
+
+                                <FormField
+                                    id="tax_id"
+                                    label="Tax ID"
+                                    name="tax_id"
+                                    value={formData.tax_id}
+                                    onChange={handleChange('tax_id')}
+                                    onBlur={() => setTouched(prev => ({ ...prev, tax_id: true }))}
+                                    onFocus={() => setActiveField('tax_id')}
+                                    touched={touched.tax_id}
+                                    error={errors.tax_id}
+                                    required={false}
+                                    placeholder="XX-XXXXXXX or Tax Registration Number"
+                                />
+                            </div>
+                        )}
 
                         {/* PEP Associated Field */}
                         <div className="mt-4">
@@ -2071,14 +2271,14 @@ const BusinessInformationEdit = () => {
                 </motion.div>
             </div>
 
-            <SuccessModal show={showSuccessModal} 
-                          message={successMessage} 
-                          onClose={handleSuccessModalClose}
+            <SuccessModal show={showSuccessModal}
+                message={successMessage}
+                onClose={handleSuccessModalClose}
             />
 
-            <ErrorModal show={showErrorModal} 
-                        message={errorMessage} 
-                        onClose={() => setShowErrorModal(false)} 
+            <ErrorModal show={showErrorModal}
+                message={errorMessage}
+                onClose={() => setShowErrorModal(false)}
             />
 
         </div>
