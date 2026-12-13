@@ -866,21 +866,23 @@ const Remittance = () => {
       setDeliveryTimeData(null);
       return;
     }
-
-    if (!formData.paymentMethod) return;
+    const partnerUuid = localStorage.getItem("partner_uuid"); 
+    if (!formData.paymentMethod || !partnerUuid) return;
 
     let isMounted = true;
     setDeliveryTimeLoading(true);
 
     const token = localStorage.getItem("bearertoken");
 
-    fetch(`${API_URL}/remit-type/${formData.paymentMethod}`, {
+    fetch(
+      `${API_URL}/transactions/remittance-type/${formData.paymentMethod}/${partnerUuid}`,
+      {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => res.json())
       .then((data) => {
         if (isMounted) {
-          setDeliveryTimeData(data);
+          setDeliveryTimeData(Array.isArray(data?.data) ? data.data[0] : data);
           setDeliveryTimeLoading(false);
         }
       })
