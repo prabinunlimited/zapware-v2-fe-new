@@ -1613,6 +1613,7 @@ const Remittance = () => {
       purpose: formData.purpose?.value || formData.purpose,
       income_source: formData.incomeSource?.value || formData.incomeSource,
       occupation: formData.occupation || "",
+      remarks: formData.remarks || "",
       relation: formData.relation?.value || formData.relation || "",
       payout_method: formData.payout_method?.value || formData.paymentMethod,
 
@@ -2065,6 +2066,7 @@ const Remittance = () => {
       incomeSource: sanitizeOption(formData.incomeSource),
       relation: sanitizeOption(formData.relation),
       occupation: formData.occupation,
+      remarks: formData.remarks,
       payout_method: sanitizeOption(formData.payout_method),
       agreeToTerms: formData.agreeToTerms,
       // NOTE: File objects can't survive JSON.stringify/sessionStorage — omit `document`
@@ -2100,6 +2102,7 @@ const Remittance = () => {
           if (restoredState.incomeSource) dispatch(setFormField({ field: "incomeSource", value: restoredState.incomeSource }));
           if (restoredState.relation) dispatch(setFormField({ field: "relation", value: restoredState.relation }));
           if (restoredState.occupation) dispatch(setFormField({ field: "occupation", value: restoredState.occupation }));
+          if (restoredState.remarks) dispatch(setFormField({ field: "remarks", value: restoredState.remarks }));
           if (restoredState.payout_method) dispatch(setFormField({ field: "payout_method", value: restoredState.payout_method }));
           if (restoredState.agreeToTerms) dispatch(setFormField({ field: "agreeToTerms", value: restoredState.agreeToTerms }));
 
