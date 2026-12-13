@@ -58,6 +58,20 @@ import {
   selectIdDocumentTypesLoading,
 } from "../../features/Auth/slices/signupSlice"
 
+import {
+  fetchIscoCodes,
+  fetchTaxIdTypes,
+  fetchDocumentUploadTags,
+  fetchIndustryTypeVerticals,
+  fetchIndustryTypesByVerticalAndBankAccounts,
+  selectIscoCodes,
+  selectTaxIdTypes,
+  selectDocumentUploadTags,
+  selectIndustryTypeVerticals,
+  selectFilteredIndustryTypes,
+  selectIndustryTypesByVerticalLoading,
+} from "../../features/Auth/slices/institutionRegistrationSlice";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 const defaultProfileData = {
@@ -94,6 +108,19 @@ const defaultProfileData = {
   id_issuing_country_id: "",
   id_expiry_date: "",
   id_issue_date: "",
+  isco_code_id: "",
+  source_of_income_id: "",
+  employment_status_id: "",
+  employer_name: "",
+  document_issue_state: "",
+  id_document_tag_id: "",
+  id_document_description: "",
+  house_number: "",
+  tax_id_type_id: "",
+  tax_id: "",
+  industry_type_vertical_id: "",
+  industry_type_id: "",
+  designation: "",
 };
 
 // Expired ID & Missing Document Modal
@@ -335,6 +362,15 @@ const Profile = () => {
 
   const idDocumentTypes = useSelector(selectIdDocumentTypes) || [];
   const idDocumentTypesLoading = useSelector(selectIdDocumentTypesLoading);
+
+  const iscoCodes = useSelector(selectIscoCodes) || [];
+  const taxIdTypes = useSelector(selectTaxIdTypes) || [];
+  const documentUploadTags = useSelector(selectDocumentUploadTags) || [];
+  const industryTypeVerticals = useSelector(selectIndustryTypeVerticals) || [];
+  const industryTypesFiltered = useSelector(selectFilteredIndustryTypes) || [];
+  const industryTypesLoading = useSelector(selectIndustryTypesByVerticalLoading);
+  const [employmentStatuses, setEmploymentStatuses] = useState([]);
+  const [incomeSources, setIncomeSources] = useState([]);
 
   const [selectedSendingCountries, setSelectedSendingCountries] = useState([]);
   const [selectedReceivingCountries, setSelectedReceivingCountries] = useState([]);
@@ -880,6 +916,19 @@ const Profile = () => {
         id_issuing_country_id: profileData.id_document_type_country_id || "",
         id_expiry_date: profileData.id_document_expiry_date || "",
         id_issue_date: profileData.id_document_issue_date || "",
+        isco_code_id: profileData.isco_code_id || "",
+        source_of_income_id: profileData.source_of_income_id || "",
+        employment_status_id: profileData.employment_status_id || "",
+        employer_name: profileData.employer_name || "",
+        document_issue_state: profileData.document_issue_state || "",
+        id_document_tag_id: profileData.id_document_tag_id || "",
+        id_document_description: profileData.id_document_description || "",
+        house_number: profileData.house_number || "",
+        tax_id_type_id: profileData.tax_id_type_id || "",
+        tax_id: profileData.tax_id || "",
+        industry_type_vertical_id: profileData.industry_type_vertical_id || "",
+        industry_type_id: profileData.industry_type || "",
+        designation: profileData.designation || "",
       });
     }
   }, [profileData]);
@@ -944,6 +993,38 @@ const Profile = () => {
       dispatch(fetchIdDocumentTypes());
     }
   }, [isIndividualAccount, idDocumentTypes.length, dispatch]);
+
+  // Fetch extra KYC dropdown data (individual accounts only)
+  useEffect(() => {
+    if (!isIndividualAccount || !bearertoken) return;
+    dispatch(fetchIscoCodes());
+    dispatch(fetchTaxIdTypes());
+    dispatch(fetchDocumentUploadTags());
+    dispatch(fetchIndustryTypeVerticals());
+
+    const toArray = (d) =>
+      Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
+    const headers = { Authorization: `Bearer ${bearertoken}` };
+    axios
+      .get(`${API_URL}/employment-status`, { headers })
+      .then((r) => setEmploymentStatuses(toArray(r.data)))
+      .catch(() => setEmploymentStatuses([]));
+    axios
+      .get(`${API_URL}/fetch-income`, { headers })
+      .then((r) => setIncomeSources(toArray(r.data)))
+      .catch(() => setIncomeSources([]));
+  }, [isIndividualAccount, bearertoken, dispatch]);
+
+  // Industry types depend on selected vertical
+  useEffect(() => {
+    if (!isIndividualAccount || !isEditing) return;
+    dispatch(
+      fetchIndustryTypesByVerticalAndBankAccounts({
+        industry_type_vertical_id: editableData.industry_type_vertical_id || null,
+        bank_account_types: null,
+      })
+    );
+  }, [isIndividualAccount, isEditing, editableData.industry_type_vertical_id, dispatch]);
 
   // Sync selected occupation once data + profile are both loaded
   useEffect(() => {
@@ -1098,6 +1179,19 @@ const Profile = () => {
         id_issuing_country_id: profileData?.id_document_type_country_id || "",
         id_expiry_date: profileData?.id_document_expiry_date || "",
         id_issue_date: profileData.id_document_issue_date || "",
+        isco_code_id: profileData?.isco_code_id || "",
+        source_of_income_id: profileData?.source_of_income_id || "",
+        employment_status_id: profileData?.employment_status_id || "",
+        employer_name: profileData?.employer_name || "",
+        document_issue_state: profileData?.document_issue_state || "",
+        id_document_tag_id: profileData?.id_document_tag_id || "",
+        id_document_description: profileData?.id_document_description || "",
+        house_number: profileData?.house_number || "",
+        tax_id_type_id: profileData?.tax_id_type_id || "",
+        tax_id: profileData?.tax_id || "",
+        industry_type_vertical_id: profileData?.industry_type_vertical_id || "",
+        industry_type_id: profileData?.industry_type || "",
+        designation: profileData?.designation || "",
       });
       if (profileData?.occupation_id) {
         const occ = occupations.find((o) => o.id === profileData.occupation_id);
@@ -2291,6 +2385,19 @@ const Profile = () => {
             : null,
           id_issue_date: editableData.id_issue_date,
           id_expiry_date: editableData.id_expiry_date,
+          isco_code_id: editableData.isco_code_id || null,
+          source_of_income_id: editableData.source_of_income_id || null,
+          employment_status_id: editableData.employment_status_id || null,
+          employer_name: editableData.employer_name,
+          id_issuing_state: editableData.document_issue_state,
+          id_document_tag_id: editableData.id_document_tag_id || null,
+          id_document_description: editableData.id_document_description,
+          house_number: editableData.house_number,
+          tax_id_type_id: editableData.tax_id_type_id || null,
+          tax_id: editableData.tax_id,
+          industry_type_vertical_id: editableData.industry_type_vertical_id || null,
+          industry_type_id: editableData.industry_type_id || null,
+          designation: editableData.designation,
           updated_user_type: "customer",
           updated_user_id: authCustomerId ? parseInt(authCustomerId, 10) : null,
         };
@@ -2559,6 +2666,68 @@ const Profile = () => {
   // Use profile data from Redux with fallbacks
   const displayProfileData = profileData || defaultProfileData;
 
+  const optLabel = (o) =>
+    o.code && (o.name || o.title || o.description)
+      ? `${o.code} - ${o.name || o.title || o.description}`
+      : o.name || o.label || o.title || o.description || o.code || String(o.id);
+  const toOpts = (arr) => (arr || []).map((o) => ({ value: o.id, label: optLabel(o) }));
+
+  const handleSelectField = (name) => (opt) => {
+    setEditableData((prev) => ({
+      ...prev,
+      [name]: opt?.value || "",
+      ...(name === "industry_type_vertical_id" ? { industry_type_id: "" } : {}),
+    }));
+  };
+
+  const renderTextField = (label, name, placeholder = "") => (
+    <div>
+      <label className="block text-xs text-gray-500 mb-1">{label}</label>
+      {isEditing ? (
+        <input
+          name={name}
+          value={editableData[name] || ""}
+          onChange={handleInputChange}
+          placeholder={placeholder || label}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+      ) : (
+        <span className="text-sm font-medium text-gray-800 block py-2">
+          {displayProfileData[name] || "N/A"}
+        </span>
+      )}
+    </div>
+  );
+
+  const renderSelectField = (label, name, options, displayKey, isLoading = false) => {
+    const current =
+      options.find((o) => String(o.value) === String(editableData[name])) || null;
+    return (
+      <div>
+        <label className="block text-xs text-gray-500 mb-1">{label}</label>
+        {isEditing ? (
+          <Select
+            options={options}
+            value={current}
+            onChange={handleSelectField(name)}
+            placeholder={`Select ${label.toLowerCase()}`}
+            isSearchable
+            isClearable
+            isLoading={isLoading}
+            isDisabled={isLoading}
+            loadingMessage={() => "Loading..."}
+            classNamePrefix="react-select"
+          />
+        ) : (
+          <span className="text-sm font-medium text-gray-800 block py-2">
+            {displayProfileData[displayKey] || "N/A"}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+
   const renderTabContent = () => {
     // If no tabs are available (individual account), show appropriate message
     if (availableTabs.length === 0) {
@@ -2615,168 +2784,228 @@ const Profile = () => {
               </div>
             </div>
 
-            {businessInfo && businessInfo.data ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {[
-                  {
-                    title: "Basic Information",
-                    items: [
-                      {
-                        label: "Institution Name",
-                        value: businessInfo.data.institution_name,
-                      },
-                      {
-                        label: "Registration Number",
-                        value: businessInfo.data.registration_number,
-                      },
-                      {
-                        label: "Date of Incorporation",
-                        value: businessInfo.data.date_incorporation,
-                      },
-                      {
-                        label: "Industry Type",
-                        value: businessInfo.data.industry_type_name,
-                      },
-                      {
-                        label: "Account Created",
-                        value: businessInfo.data.account_created_date,
-                      },
-                    ],
-                  },
-                  {
-                    title: "Address Information",
-                    items: [
-                      {
-                        label: "Street 1",
-                        value: businessInfo.data.registered_address_street_1,
-                      },
-                      {
-                        label: "Street 2",
-                        value: businessInfo.data.registered_address_street_2,
-                      },
-                      {
-                        label: "City",
-                        value: businessInfo.data.registered_address_street_city,
-                      },
-                      {
-                        label: "State",
-                        value:
-                          businessInfo.data.registered_address_street_state,
-                      },
-                      {
-                        label: "ZIP",
-                        value: businessInfo.data.registered_address_street_zip,
-                      },
-                      {
-                        label: "Country",
-                        value:
-                          businessInfo.data
-                            .registered_address_street_country_name,
-                      },
-                    ],
-                  },
-                  {
-                    title: "Contact Information",
-                    items: [
-                      {
-                        label: "Phone",
-                        value: businessInfo.data.company_phone_number
-                          ? `${businessInfo.data.companyphone_countrycode || ""
-                          } ${businessInfo.data.company_phone_number}`
-                          : null,
-                      },
-                      { label: "EIN", value: businessInfo.data.ein },
-                      {
-                        label: "Business Email",
-                        value: businessInfo.data.business_email,
-                      },
-                      {
-                        label: "Website",
-                        value: businessInfo.data.business_webiste,
-                      },
-                      {
-                        label: "Business Type",
-                        value: businessInfo.data.business_type,
-                      },
-                    ],
-                  },
-                  {
-                    title: "Additional Information",
-                    items: [
-                      {
-                        label: "Referral Code",
-                        value: businessInfo.data.referral_code,
-                      },
-                      {
-                        label: "Agent Code",
-                        value: businessInfo.data.agent_code,
-                      },
-                      {
-                        label: "Status",
-                        value: businessInfo.data.active_status
-                          ? "Active"
-                          : "Inactive",
-                        status: businessInfo.data.active_status
-                          ? "success"
-                          : "inactive",
-                      },
-                      {
-                        label: "NAICS Code",
-                        value: businessInfo.data.naice_code,
-                      },
-                      {
-                        label: "Remit Status",
-                        value: businessInfo.data.is_remit
-                          ? "Enabled"
-                          : "Disabled",
-                        status: businessInfo.data.is_remit
-                          ? "success"
-                          : "inactive",
-                      },
-                    ],
-                  },
-                ].map((section, sectionIndex) => (
-                  <motion.div
-                    key={sectionIndex}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: sectionIndex * 0.1 }}
-                    className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
-                  >
-                    <h4 className="text-lg font-semibold text-[#005481] mb-4 pb-2 border-b border-gray-200 flex items-center">
-                      <span className="flex-1">{section.title}</span>
-                      <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                    </h4>
-                    <div className="space-y-3">
-                      {section.items.map((item, itemIndex) => (
-                        <div
-                          key={itemIndex}
-                          className="flex justify-between items-start"
-                        >
-                          <span className="text-sm font-medium text-gray-600 min-w-[120px]">
-                            {item.label}:
-                          </span>
-                          {item.status ? (
-                            <span
-                              className={`text-sm px-2 py-1 rounded-full ${item.status === "success"
-                                ? "bg-green-100 text-green-800"
-                                : "bg-gray-100 text-gray-800"
-                                }`}
-                            >
-                              {item.value || "N/A"}
+            {businessInfo && businessInfo.data ? (() => {
+              const d = businessInfo.data;
+              const formatList = (arr) =>
+                Array.isArray(arr) && arr.length > 0
+                  ? arr.map((item) => (typeof item === "object" ? item.name : item)).filter(Boolean).join(", ")
+                  : null;
+
+              const sections = [
+                {
+                  title: "Basic Information",
+                  items: [
+                    { label: "Institution Name", value: d.institution_name },
+                    { label: "Account Type", value: d.institution_account_type_name, capitalize: true },
+                    { label: "Institution Type", value: d.institution_type_name },
+                    { label: "Business Type", value: d.business_type },
+                    { label: "Registration Number", value: d.registration_number },
+                    { label: "Date of Incorporation", value: d.date_incorporation },
+                    { label: "Industry Vertical", value: d.industry_type_vertical_name },
+                    { label: "Industry Type", value: d.industry_type_name },
+                    { label: "Business Size", value: d.business_size, capitalize: true },
+                    { label: "Employees Number", value: d.employees_number },
+                    { label: "Purpose of Account", value: d.purpose_of_account },
+                    { label: "Account Created", value: d.account_created_date },
+                  ],
+                },
+                {
+                  title: "Tax, Compliance & Contact",
+                  items: [
+                    {
+                      label: "Tax ID Type",
+                      value: d.tax_id_type_name || d.tax_id_type_other,
+                    },
+                    ...(d.tax_id_type_name && d.tax_id_type_other
+                      ? [{ label: "Other Tax ID Type", value: d.tax_id_type_other }]
+                      : []),
+                    { label: "Tax ID", value: d.tax_id },
+                    { label: "EIN", value: d.ein },
+                    { label: "NAICS Code", value: d.naice_code },
+                    {
+                      label: "Website / Social",
+                      value: d.business_website_social_media || d.business_webiste,
+                    },
+                    { label: "Business Email", value: d.business_email },
+                    {
+                      label: "Phone",
+                      value: d.company_phone_number
+                        ? `${d.companyphone_countrycode || ""} ${d.company_phone_number}`.trim()
+                        : null,
+                    },
+                    {
+                      label: "Trading Names",
+                      value:
+                        d.no_of_trading_names > 0 && Array.isArray(d.trading_names_list)
+                          ? d.trading_names_list.join(", ")
+                          : "None (0)",
+                    },
+                    {
+                      label: "High Risk Countries",
+                      value:
+                        d.high_risk_countries === 1
+                          ? formatList(d.high_risk_countries_lists) || "Yes"
+                          : "No",
+                    },
+                  ],
+                },
+                {
+                  title: "Registered Address",
+                  items: [
+                    { label: "Country", value: d.registered_address_street_country_name },
+                    { label: "Street 1", value: d.registered_address_street_1 },
+                    { label: "Street 2", value: d.registered_address_street_2 },
+                    { label: "Suburb", value: d.registered_business_address_suburb },
+                    { label: "City", value: d.registered_address_street_city },
+                    { label: "State", value: d.registered_address_street_state },
+                    { label: "ZIP / Postal Code", value: d.registered_address_street_zip },
+                  ],
+                },
+                {
+                  title: "Principal Business Address",
+                  items: [
+                    { label: "Country", value: d.principal_business_address_country_name },
+                    { label: "Region", value: d.principal_business_address_region_name },
+                    { label: "Apartment / Unit No.", value: d.principal_business_address_apartment_unit_no },
+                    { label: "Street 1", value: d.principal_business_street },
+                    { label: "Street 2", value: d.principal_business_street_2 },
+                    { label: "Suburb", value: d.principal_business_address_suburb },
+                    { label: "City", value: d.principal_business_address_city },
+                    { label: "State", value: d.principal_business_address_state },
+                    { label: "Postal Code", value: d.principal_business_address_postal_code },
+                  ],
+                },
+                {
+                  title: "Business Model & Activity",
+                  items: [
+                    { label: "Business Model Overview", value: d.business_model_overview },
+                    { label: "Payment Activities", value: d.conducting_payment_activities },
+                    { label: "Reason for Payments", value: d.reason_for_payments },
+                    { label: "Services Required", value: d.product_services_required, capitalize: true },
+                    {
+                      label: "Annual Equivalent Amount",
+                      value: d.annual_equivalent_amount
+                        ? `${d.annual_equivalent_amount_currency || ""} ${d.annual_equivalent_amount}`.trim()
+                        : null,
+                    },
+                  ],
+                },
+                {
+                  title: "Payments & Counterparties",
+                  items: [
+                    {
+                      label: "Beneficiary Types",
+                      value:
+                        d.beneficiary_types === "Other" && d.beneficiary_types_other
+                          ? `${d.beneficiary_types} (${d.beneficiary_types_other})`
+                          : d.beneficiary_types,
+                    },
+                    { label: "Beneficiary Top 5 Industries", value: d.beneficiary_industries_top_5 },
+                    { label: "Payments Out Frequency", value: d.expected_frequency_payments_out, capitalize: true },
+                    {
+                      label: "Avg Payments Out",
+                      value: d.expected_avg_payments_out_amount != null
+                        ? `${d.expected_avg_payments_out_currency || ""} ${d.expected_avg_payments_out_amount}`.trim()
+                        : null,
+                    },
+                    {
+                      label: "Sender Types",
+                      value:
+                        d.sender_types === "Other" && d.sender_types_other
+                          ? `${d.sender_types} (${d.sender_types_other})`
+                          : d.sender_types,
+                    },
+                    { label: "Sender Top 5 Industries", value: d.sender_industries_top_5 },
+                    { label: "Payments In Frequency", value: d.expected_frequency_payments_in, capitalize: true },
+                    {
+                      label: "Avg Payments In",
+                      value: d.expected_avg_payments_in_amount != null
+                        ? `${d.expected_avg_payments_in_currency || ""} ${d.expected_avg_payments_in_amount}`.trim()
+                        : null,
+                    },
+                    {
+                      label: "Receiving Funds From",
+                      value: formatList(d.customer_receiving_funds_countries),
+                    },
+                    {
+                      label: "Sending Funds To",
+                      value: formatList(d.customer_sending_countries),
+                    },
+                  ],
+                },
+                {
+                  title: "Account Status & Codes",
+                  items: [
+                    { label: "Referral Code", value: d.referral_code },
+                    { label: "Agent Code", value: d.agent_code },
+                    {
+                      label: "Status",
+                      value: d.active_status ? "Active" : "Inactive",
+                      status: d.active_status ? "success" : "inactive",
+                    },
+                    {
+                      label: "Blocked Status",
+                      value: d.blocked_status ? "Blocked" : "Not Blocked",
+                      status: d.blocked_status ? "inactive" : "success",
+                    },
+                    {
+                      label: "Remit Status",
+                      value: d.is_remit ? "Enabled" : "Disabled",
+                      status: d.is_remit ? "success" : "inactive",
+                    },
+                  ],
+                },
+              ];
+
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {sections.map((section, sectionIndex) => (
+                    <motion.div
+                      key={sectionIndex}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: sectionIndex * 0.05 }}
+                      className={`bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow ${section.title === "Account Status & Codes" ? "lg:col-span-2" : ""
+                        }`}
+                    >
+                      <h4 className="text-lg font-semibold text-[#005481] mb-4 pb-2 border-b border-gray-200 flex items-center">
+                        <span className="flex-1">{section.title}</span>
+                        <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                      </h4>
+                      <div className="space-y-3">
+                        {section.items.map((item, itemIndex) => (
+                          <div
+                            key={itemIndex}
+                            className="flex justify-between items-start gap-2"
+                          >
+                            <span className="text-sm font-medium text-gray-600 min-w-[150px]">
+                              {item.label}:
                             </span>
-                          ) : (
-                            <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                              {item.value || "N/A"}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            ) : (
+                            {item.status ? (
+                              <span
+                                className={`text-sm px-2 py-0.5 rounded-full ${item.status === "success"
+                                    ? "bg-green-100 text-green-800"
+                                    : "bg-gray-100 text-gray-800"
+                                  }`}
+                              >
+                                {item.value || "N/A"}
+                              </span>
+                            ) : (
+                              <span
+                                className={`text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words ${item.capitalize ? "capitalize" : ""
+                                  }`}
+                              >
+                                {item.value || "N/A"}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              );
+            })() : (
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -5040,6 +5269,23 @@ const Profile = () => {
                           </button>
                         </div>
                       )}
+                    </>
+                  )}
+
+                  {isIndividualAccount && (
+                    <>
+                      {renderSelectField("ISCO Code", "isco_code_id", toOpts(iscoCodes), "isco_code_name")}
+                      {renderSelectField("Source of Income", "source_of_income_id", toOpts(incomeSources), "source_of_income_name")}
+                      {renderSelectField("Employment Status", "employment_status_id", toOpts(employmentStatuses), "employment_status_name")}
+                      {renderTextField("Employer Name", "employer_name")}
+                      {renderTextField("Designation", "designation")}
+                      {renderSelectField("Industry Type Vertical", "industry_type_vertical_id", toOpts(industryTypeVerticals), "industry_type_vertical_name")}
+                      {renderSelectField("Industry Type", "industry_type_id", toOpts(industryTypesFiltered), "industry_type_name", industryTypesLoading)}
+                      {renderTextField("House Number", "house_number")}
+                      {renderTextField("ID Issuing State", "document_issue_state")}
+                      {renderSelectField("Document Tag", "id_document_tag_id", toOpts(documentUploadTags), "document_upload_tag_name")}
+                      {renderTextField("Document Description", "id_document_description")}
+                      {renderSelectField("Tax ID Type", "tax_id_type_id", toOpts(taxIdTypes), "tax_id_type_name")}
                     </>
                   )}
 

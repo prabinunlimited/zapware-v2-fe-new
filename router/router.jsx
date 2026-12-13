@@ -14,6 +14,8 @@ import SelectPackage from "../src/features/Auth/Registration/SelectPackage/Selec
 import OpenCurrencyAccount from "../src/features/Auth/SignUp/SelectCurrencyAccount/CurrencySelectAccount";
 import PhoneVerification from "../src/features/Auth/Verification/PhoneVerification";
 import KYCVerification from "../src/features/Auth/KYCVerification";
+import KYCSuccess from "../src/features/Auth/KYCSuccess";
+import KYCRejected from "../src/features/Auth/KYCRejected";
 import PlaidCallback from "../src/features/Auth/Registration/Plaid/PlaidCallback";
 import ForgotPassword from "../src/features/Auth/Password/ForgotPassword";
 import Home from "../src/page/Home/Homepage";
@@ -68,6 +70,8 @@ import ResponsiblePersonEdit from "../src/page/Profile/ResponsiblePersonEdit/Res
 import EditController from "../src/page/Profile/EditController/EditController";
 import EditOwner from "../src/page/Profile/EditOwner/EditOwner";
 import RequestToPay from "../src/page/RequestToPay/RequestToPay";
+import PayByLinkSuccess from "../src/page/Deposit/PayByLinkSuccess";
+import PayByLinkCancel from "../src/page/Deposit/PayByLinkCancel";
 
 const ProtectedLayout = () => {
   return (
@@ -136,6 +140,22 @@ const router = createBrowserRouter([
         path: "rates",
         element: <HeroSection />,
       },
+      {
+        path: "pay-by-link-success",
+        element: <PayByLinkSuccess />,
+      },
+      {
+        path: "pay-by-link-cancel",
+        element: <PayByLinkCancel />,
+      },
+      {
+        path: "/kyc-success",
+        element: <KYCSuccess />,
+      },
+      {
+        path: "/kyc-rejected",
+        element: <KYCRejected />,
+      },
     ],
   },
 
@@ -164,6 +184,7 @@ const router = createBrowserRouter([
         path: "deposit/:customerId",
         element: <DepositPage />,
       },
+  
       {
         path: "convert/:customerId",
         element: <Convert />,

@@ -227,14 +227,14 @@ const Remittance = () => {
   // Professional payment method options
   const paymentOptions = useMemo(
     () => [
-      {
-        value: "bank",
-        label: "Bank Transfer",
-        // description: "Direct wire transfer",
-        icon: <MdAccountBalance className="w-5 h-5" />,
-        color: "blue",
-        gradient: "from-blue-500 to-blue-600",
-      },
+      // {
+      //   value: "bank",
+      //   label: "Bank Transfer",
+      //   // description: "Direct wire transfer",
+      //   icon: <MdAccountBalance className="w-5 h-5" />,
+      //   color: "blue",
+      //   gradient: "from-blue-500 to-blue-600",
+      // },
       {
         value: "manual",
         label: "Manual",

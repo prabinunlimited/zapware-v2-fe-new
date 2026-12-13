@@ -62,7 +62,13 @@ import {
   fetchNationalities,
   setLocationStateData,
   setAccountType,
-  fetchIndustryTypes,
+  fetchIndustryTypesByVerticalAndBankAccounts,
+  fetchIndustryTypeVerticals,
+  clearFilteredIndustryTypes,
+  selectIndustryTypeVerticals,
+  selectIndustryTypeVerticalsLoading,
+  selectFilteredIndustryTypes,
+  selectIndustryTypesByVerticalLoading,
   setPackageCurrencies,
   setKycRequirements,
   setDocumentRequirements,
@@ -128,6 +134,15 @@ import {
   fetchRegions,
   selectRegions,
   selectRegionsLoading,
+  fetchTaxIdTypes,
+  selectTaxIdTypes,
+  selectTaxIdTypesLoading,
+  fetchIscoCodes,
+  selectIscoCodes,
+  selectIscoCodesLoading,
+  fetchDocumentUploadTags,
+  selectDocumentUploadTags,
+  selectDocumentUploadTagsLoading,
 } from "../slices/institutionRegistrationSlice";
 
 import {
@@ -529,6 +544,18 @@ const Institution = () => {
   const regions = useSelector(selectRegions);
   const regionsLoading = useSelector(selectRegionsLoading);
 
+  const taxIdTypes = useSelector(selectTaxIdTypes);
+  const taxIdTypesLoading = useSelector(selectTaxIdTypesLoading);
+
+  const iscoCodes = useSelector(selectIscoCodes);
+  const iscoCodesLoading = useSelector(selectIscoCodesLoading);
+  const documentUploadTags = useSelector(selectDocumentUploadTags);
+  const documentUploadTagsLoading = useSelector(selectDocumentUploadTagsLoading);
+  const industryTypeVerticals = useSelector(selectIndustryTypeVerticals);
+  const industryTypeVerticalsLoading = useSelector(selectIndustryTypeVerticalsLoading);
+  const filteredIndustryTypes = useSelector(selectFilteredIndustryTypes);
+  const industryTypesByVerticalLoading = useSelector(selectIndustryTypesByVerticalLoading);
+
   // ADD THESE STATE VARIABLES:
   const [zipDebounceTimer, setZipDebounceTimer] = useState(null);
   const [isZipLoading, setIsZipLoading] = useState(false);
@@ -631,6 +658,10 @@ const Institution = () => {
           owner_phone_number: "",
           owner_phone_number_country_code: "",
           owner_country_id: "",
+          owner_street_address_1: "",
+          owner_apartment_unit: "",
+          owner_city: "",
+          owner_doc_state: "",
           ownership_percentage: 0,
           owner_dob: "",
           ssn: "",
@@ -638,6 +669,13 @@ const Institution = () => {
           doc_id: "",
           doc_country: "",
           doc_state: "",
+          owner_doc_file: null,
+          owner_doc_tag_id: "",
+          owner_doc_description: "",
+          owner_doc_type: "",
+          owner_doc_id: "",
+          owner_tax_id_type: "",
+          owner_tax_id: "",
           owner_if: "",
           owner_needs_access_to_system: "",
           owner_role_id: "",
@@ -647,6 +685,7 @@ const Institution = () => {
       terms_agreement: false,
       user_image: {},
 
+      industry_type_vertical: mergedData.industry_type_vertical || "",
       industry_type: "",
 
       controller_first_name: "",
@@ -679,6 +718,7 @@ const Institution = () => {
       employees_number: mergedData.employees_number || "",
 
       responsible_person_occupation: mergedData.responsible_person_occupation || "",
+      isco_code_id: mergedData.isco_code_id || "",
 
       // New business payment fields
       business_model_overview: mergedData.business_model_overview || "",
@@ -706,7 +746,10 @@ const Institution = () => {
       annual_equivalent_amount: mergedData.annual_equivalent_amount || "",
       business_website_social_media: mergedData.business_website_social_media || "",
       trust_purpose: mergedData.trust_purpose || "",
+      tax_id_type_id: mergedData.tax_id_type_id || "",
+      tax_id_type_other: mergedData.tax_id_type_other || "",
       tax_id: mergedData.tax_id || "",
+      document_issue_state: mergedData.document_issue_state || "",
 
       registered_business_address_apartment_unit_no: mergedData.registered_business_address_apartment_unit_no || "",
       registered_business_address_suburb: mergedData.registered_business_address_suburb || "",
@@ -844,6 +887,11 @@ const Institution = () => {
     const timer = setTimeout(() => {
       try {
         const { user_image, ...persistable } = localFormData; // files aren't JSON-serializable
+        if (Array.isArray(persistable.owner_details)) {
+          persistable.owner_details = persistable.owner_details.map(
+            ({ owner_doc_file, ...restOwner }) => restOwner
+          );
+        }
         sessionStorage.setItem(
           BACKUP_KEY,
           JSON.stringify({
@@ -872,6 +920,28 @@ const Institution = () => {
   }, [termsFetched, termsConditions, localFormData]);
 
   const locationStateData = location.state || {};
+
+  const loadIndustryTypes = useCallback(
+    (verticalId = null) => {
+      const bankAccountTypes =
+        locationStateData?.service_provide_ids?.length > 0
+          ? locationStateData.service_provide_ids
+          : localFormData?.service_provide_ids?.length > 0
+            ? localFormData.service_provide_ids
+            : null;
+
+      dispatch(
+        fetchIndustryTypesByVerticalAndBankAccounts({
+          industry_type_vertical_id:
+            verticalId !== "" && verticalId !== null && verticalId !== undefined
+              ? String(verticalId)
+              : null,
+          bank_account_types: bankAccountTypes,
+        }),
+      );
+    },
+    [dispatch, locationStateData?.service_provide_ids, localFormData?.service_provide_ids],
+  );
 
   const {
     service_provide_ids = [],
@@ -1510,7 +1580,8 @@ const Institution = () => {
         dispatch(fetchCountries()),
         dispatch(fetchGenders()),
         dispatch(fetchNationalities()),
-        dispatch(fetchIndustryTypes()),
+        loadIndustryTypes(localFormData.industry_type_vertical || null),
+        dispatch(fetchIndustryTypeVerticals()),
         dispatch(fetchTermsAndConditions()),
         dispatch(fetchInstitutionData()),
         dispatch(fetchEmployeesNumberTypes()),
@@ -1520,6 +1591,9 @@ const Institution = () => {
         dispatch(fetchTransactionCurrencies()),
         dispatch(fetchOccupation()),
         dispatch(fetchRegions()),
+        dispatch(fetchTaxIdTypes()),
+        dispatch(fetchIscoCodes()),
+        dispatch(fetchDocumentUploadTags()),
       ];
 
       const secondaryFetches = new Promise((resolve) => {
@@ -1736,6 +1810,7 @@ const Institution = () => {
             "registered_address_street_2",
             "registered_address_street_zip",
             "date_incorporation",
+            "industry_type_vertical",
             "industry_type",
             "pep_associated",
             "annual_equivalent_amount_currency",
@@ -1745,6 +1820,8 @@ const Institution = () => {
             "trading_names_list",
             "business_website_social_media",
             "trust_purpose",
+            "tax_id_type_id",
+            "tax_id_type_other",
             "tax_id",
             "business_model_overview",
             "business_size",
@@ -1816,9 +1893,12 @@ const Institution = () => {
             "dob",
             "designation",
             "responsible_person_occupation",
+            "isco_code_id",
             "doc_type",
             "doc_id",
             "doc_country",
+            "document_issue_state",
+            "id_issue_state",
             "id_issued_date",
             "terms_and_conditions",
           ];
@@ -1898,12 +1978,21 @@ const Institution = () => {
                 `owner_details[${index}].owner_resident_country_id`,
                 `owner_details[${index}].owner_country_id`,
                 `owner_details[${index}].owner_state`,
-                `owner_details[${index}].apartment_unit`,
+                `owner_details[${index}].owner_city`,
+                `owner_details[${index}].owner_street_address_1`,
+                `owner_details[${index}].owner_apartment_unit`,
                 `owner_details[${index}].owner_zip_code`,
                 `owner_details[${index}].ownership_percentage`,
                 `owner_details[${index}].owner_if`,
                 `owner_details[${index}].doc_country`,
-                `owner_details[${index}].doc_id`,
+                `owner_details[${index}].owner_doc_state`,
+                `owner_details[${index}].owner_doc_file`,
+                `owner_details[${index}].owner_doc_tag_id`,
+                `owner_details[${index}].owner_doc_description`,
+                `owner_details[${index}].owner_doc_type`,
+                `owner_details[${index}].owner_doc_id`,
+                `owner_details[${index}].owner_tax_id_type`,
+                `owner_details[${index}].owner_tax_id`,
               );
 
               if (isInstitutionOwner) {
@@ -2066,6 +2155,18 @@ const Institution = () => {
       delete payload.terms_and_conditions;
     }
 
+    if ("doc_type" in payload) {
+      payload.document_id = payload.doc_type;
+      delete payload.doc_type;
+    }
+
+    if ("industry_type_vertical" in payload) {
+      if (payload.industry_type_vertical !== "" && payload.industry_type_vertical !== null) {
+        payload.industry_type_vertical_id = Number(payload.industry_type_vertical);
+      }
+      delete payload.industry_type_vertical;
+    }
+
     const controllerFieldMap = {
       controller_first_name: "controllerFirstName",
       controller_middle_name: "controllerMiddleName",
@@ -2149,6 +2250,10 @@ const Institution = () => {
         ...owner,
         owner_country_id: owner.owner_country_id || owner.owner_resident_country_id || "",
         owner_resident_country_id: owner.owner_resident_country_id || owner.owner_country_id || "",
+        owner_street_address_1: owner.owner_street_address_1 || "",
+        owner_city: owner.owner_city || "",
+        owner_apartment_unit: owner.owner_apartment_unit || owner.apartment_unit || "",
+        owner_doc_state: owner.owner_doc_state || "",
       }));
     }
 
@@ -2355,6 +2460,8 @@ const Institution = () => {
                   file_data: base64Data,
                   file_type: file.type,
                   file_size: file.size,
+                  tag_id: finalFormData.document_tags?.[documentId] || "",
+                  description: finalFormData.document_descriptions?.[documentId] || "",
                 });
               } catch (error) {
                 continue;
@@ -2366,6 +2473,8 @@ const Institution = () => {
                 file_data: file.base64,
                 file_type: file.type,
                 file_size: file.size,
+                tag_id: finalFormData.document_tags?.[documentId] || "",
+                description: finalFormData.document_descriptions?.[documentId] || "",
               });
             }
           }
@@ -2435,6 +2544,7 @@ const Institution = () => {
         };
 
         const {
+          industry_type_vertical,
           has_nominees,
           nominee_first_name,
           nominee_middle_name,
@@ -2469,6 +2579,11 @@ const Institution = () => {
 
         const finalData = {
           ...restFormData,
+          ...(industry_type_vertical !== "" &&
+            industry_type_vertical !== null &&
+            industry_type_vertical !== undefined && {
+            industry_type_vertical_id: Number(industry_type_vertical),
+          }),
           ...(remittanceOnlyAccepted && { remit_customer: 1 }),
           institution_account_type_id: finalFormData.institution_account_type_id,
           institution_type_id: finalFormData.institution_type_id,
@@ -2490,12 +2605,20 @@ const Institution = () => {
           no_of_trading_names: values.no_of_trading_names || 0,
           trading_names_list: values.trading_names_list?.filter(name => name && name.trim() !== "") || [],
           trust_purpose: finalFormData.trust_purpose || "",
+          tax_id_type_id:
+            finalFormData.tax_id_type_id === "other" || !finalFormData.tax_id_type_id
+              ? null
+              : Number(finalFormData.tax_id_type_id),
+          ...(finalFormData.tax_id_type_id === "other" && finalFormData.tax_id_type_other
+            ? { tax_id_type_other: finalFormData.tax_id_type_other }
+            : {}),
           tax_id: finalFormData.tax_id || "",
 
           isPartnerPackageModule: isPartnerPackageModule,
           packageselectedcurrencyids: packageselectedcurrencyids,
 
           responsiblePersonOccupation: finalFormData.responsible_person_occupation || "",
+          isco_code_id: finalFormData.isco_code_id ? Number(finalFormData.isco_code_id) : "",
 
           // CONVERT STATE IDS TO NAMES - ADD THESE LINES (around line 1680-1690):
           registered_address_street_state: findStateName(finalFormData.registered_address_street_state),
@@ -2613,9 +2736,10 @@ const Institution = () => {
             director_role_id: finalFormData.director_role_id || "",
           }],
 
-          doc_type: finalFormData.doc_type,
+          document_id: finalFormData.doc_type,
           doc_id: finalFormData.doc_id,
           doc_state: finalFormData.doc_state,
+          document_issue_state: finalFormData.document_issue_state || "",
           // isPartnerPackageModule: institutionState.partnerPackageModule || "N",
           package_currencies: packageCurrencies,
           whitelabelledpartnerid: institutionState.whiteLabelledPartnerId,
@@ -2651,10 +2775,13 @@ const Institution = () => {
               owner_phone_number: owner.owner_phone_number || "",
               owner_phone_number_country_code: owner.owner_phone_number_country_code || "",
               owner_state: findStateName(owner.owner_state),
-              apartment_unit: owner.apartment_unit || "",
+              owner_city: owner.owner_city || "",
+              owner_street_address_1: owner.owner_street_address_1 || "",
+              owner_apartment_unit: owner.owner_apartment_unit || owner.apartment_unit || "",
               owner_zip_code: owner.owner_zip_code || "",
               ownership_percentage: parseFloat(owner.ownership_percentage) || 0,
               doc_country: findCountryId(owner.doc_country),
+              owner_doc_state: owner.owner_doc_state || "",
               doc_id: owner.doc_id || "",
               ssn: owner.ssn || "",
               doc_type: owner.doc_type || "",
@@ -2899,6 +3026,24 @@ const Institution = () => {
       })),
     [industryTypes],
   );
+  const industryTypeVerticalOptions = useMemo(
+    () =>
+      (industryTypeVerticals || []).map((item) => ({
+        value: item.id,
+        label: item.name || item.title || item.label || String(item.id),
+      })),
+    [industryTypeVerticals],
+  );
+  const activeIndustryTypeOptions = useMemo(() => {
+    const sourceList = localFormData.industry_type_vertical
+      ? filteredIndustryTypes
+      : industryTypes;
+
+    return (sourceList || []).map((type) => ({
+      value: type.id.toString(),
+      label: type.name,
+    }));
+  }, [localFormData.industry_type_vertical, filteredIndustryTypes, industryTypes]);
   const genderOptions = useMemo(
     () => genders.map((gender) => ({ value: gender.id, label: gender.name })),
     [genders],
@@ -2928,6 +3073,14 @@ const Institution = () => {
     }));
   }, [occupations]);
 
+  const iscoCodeOptions = useMemo(() => {
+    if (!iscoCodes || !Array.isArray(iscoCodes)) return [];
+    return iscoCodes.map((item) => ({
+      value: item.id,
+      label: item.name || item.title || item.description || String(item.id),
+    }));
+  }, [iscoCodes]);
+
   const regionOptions = useMemo(() => {
     if (!regions || !Array.isArray(regions)) return [];
     return regions.map((item) => ({
@@ -2935,6 +3088,14 @@ const Institution = () => {
       label: item.name || item.region_name || item.title || item.code,
     }));
   }, [regions]);
+
+  const documentUploadTagOptions = useMemo(() => {
+    if (!documentUploadTags || !Array.isArray(documentUploadTags)) return [];
+    return documentUploadTags.map((tag) => ({
+      value: tag.id ?? tag.value ?? tag.name,
+      label: tag.name ?? tag.tag_name ?? tag.title ?? tag.label ?? String(tag.id),
+    }));
+  }, [documentUploadTags]);
 
   const passwordValidationRules = useMemo(
     () => [
@@ -4336,6 +4497,7 @@ const Institution = () => {
               registration_number: 'registration_number',
               business_alias: 'business_alias',
               business_type: 'business_type',
+              industry_type_vertical: "industry_type_vertical_id",
               industry_type: 'industry_type',
               ein: 'ein',
               naice_code: 'naice_code',
@@ -4349,6 +4511,8 @@ const Institution = () => {
               trading_names_list: 'trading_names_list',
               business_website_social_media: 'business_website_social_media',
               trust_purpose: 'trust_purpose',
+              tax_id_type_id: 'tax_id_type_id',
+              tax_id_type_other: 'tax_id_type_other',
               tax_id: 'tax_id',
               business_model_overview: 'business_model_overview',
               business_size: 'business_size',
@@ -4410,9 +4574,11 @@ const Institution = () => {
               dob: 'dob',
               designation: 'designation',
               responsible_person_occupation: 'responsible_person_occupation',
+              isco_code_id: 'isco_code_id',
               doc_type: 'doc_type',
               doc_id: 'doc_id',
               doc_country: 'doc_country',
+              document_issue_state: 'document_issue_state',
               id_issued_date: 'id_issued_date',
               terms_and_conditions: 'terms',
 
@@ -4460,10 +4626,13 @@ const Institution = () => {
               ownership_percentage: 'ownership_percentage',
               owner_dob: 'owner_dob',
               owner_resident_country_id: 'owner_resident_country_id',
-              apartment_unit: 'apartment_unit',
+              owner_apartment_unit: 'owner_apartment_unit',
               owner_zip_code: 'owner_zip_code',
               owner_gender_id: 'owner_gender_id',
               owner_state: 'owner_state',
+              owner_city: 'owner_city',
+              owner_street_address_1: 'owner_street_address_1',
+              owner_doc_state: 'owner_doc_state',
               owner_email: 'owner_email',
               owner_phone_number_country_code: 'owner_phone_number_country_code',
               owner_if: 'owner_if',
@@ -4741,27 +4910,96 @@ const Institution = () => {
                       )}
                     </div>
 
-                    {/* Industry Type and Annual Currency - Side by side */}
+                    {/* Industry Type Vertical and Industry Type - Side by side */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                      <RequiredCustomSelect
+                        id="industry_type_vertical"
+                        label="Industry Type Vertical"
+                        name="industry_type_vertical"
+                        value={
+                          industryTypeVerticalOptions.find(
+                            (opt) =>
+                              String(opt.value) ===
+                              String(values.industry_type_vertical)
+                          ) || null
+                        }
+                        onChange={(option) => {
+                          const verticalId = option?.value ?? "";
+                          setFieldValue("industry_type_vertical", verticalId);
+                          setFieldValue("industry_type", "");
+                          setLocalFormData((prev) => ({
+                            ...prev,
+                            industry_type_vertical: verticalId,
+                            industry_type: "",
+                          }));
+                          dispatch(
+                            setFormField({
+                              field: "industry_type_vertical",
+                              value: verticalId,
+                            })
+                          );
+                          dispatch(
+                            setFormField({
+                              field: "industry_type",
+                              value: "",
+                            })
+                          );
+
+                          loadIndustryTypes(
+                            verticalId !== "" ? verticalId : null,
+                          );
+                        }}
+                        onBlur={handleBlur}
+                        options={industryTypeVerticalOptions}
+                        isLoading={industryTypeVerticalsLoading}
+                        isClearable={true}
+                        touched={touched.industry_type_vertical}
+                        error={errors.industry_type_vertical}
+                        placeholder="Select Industry Type Vertical"
+                      />
+
                       <RequiredCustomSelect
                         id="industry_type"
                         label="Industry Type"
                         name="industry_type"
-                        value={industryTypeOptions.find(
-                          (opt) =>
-                            opt.value === values.industry_type?.toString(),
-                        )}
+                        value={
+                          industryTypesByVerticalLoading
+                            ? null
+                            : (values.industry_type_vertical
+                              ? activeIndustryTypeOptions
+                              : industryTypeOptions
+                            ).find(
+                              (opt) =>
+                                opt.value === values.industry_type?.toString()
+                            ) || null
+                        }
                         onChange={enhancedSelectChange(
                           "industry_type",
                           setFieldValue,
                         )}
                         onBlur={handleBlur}
-                        options={industryTypeOptions}
+                        options={
+                          industryTypesByVerticalLoading
+                            ? []
+                            : values.industry_type_vertical
+                              ? activeIndustryTypeOptions
+                              : industryTypeOptions
+                        }
+                        isDisabled={industryTypesByVerticalLoading}
+                        isLoading={industryTypesByVerticalLoading}
+                        isClearable={true}
                         touched={touched.industry_type}
                         error={errors.industry_type}
-                        placeholder="Select Industry Type"
+                        placeholder={
+                          industryTypesByVerticalLoading
+                            ? "Loading industry types..."
+                            : "Select Industry Type"
+                        }
                       />
+                    </div>
 
+                    {/* Annual Equivalent Amount Currency */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                       <RequiredCustomSelect
                         id="annual_equivalent_amount_currency"
                         label="Annual Equivalent Amount Currency"
@@ -4973,24 +5211,139 @@ const Institution = () => {
                         })()
                       )}
 
-                      <div className="mt-2">
-                        <RequiredFormField
-                          id="tax_id"
-                          label="Tax ID "
-                          name="tax_id"
-                          value={values.tax_id || ""}
-                          onChange={enhancedHandleChange("tax_id", setFieldValue)}
-                          onBlur={handleBlur}
-                          onFocus={() => setActiveField("tax_id")}
-                          touched={touched.tax_id}
-                          error={errors.tax_id}
-                          placeholder="XX-XXXXXXX or Tax Registration Number"
-                          activeField={activeField}
-                          fieldStyles={FIELD_STYLES}
-                        />
-                        {/* <p className="text-xs text-gray-500 mt-1">
-                            Enter your Tax ID (EIN for US entities, TRN for other countries)
-                          </p> */}
+                      {/* Tax Type, Optional "Other", and Tax ID */}
+                      <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                        {/* 1. Tax Type Dropdown (Always Column 1) */}
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="tax_id_type_id"
+                            className="block text-sm font-medium text-gray-700"
+                          >
+                            Tax Type
+                            <RequiredMark fieldName="tax_id_type_id" />
+                          </label>
+                          <Select
+                            inputId="tax_id_type_id"
+                            name="tax_id_type_id"
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                            isLoading={taxIdTypesLoading}
+                            options={[
+                              ...taxIdTypes.map((type) => ({
+                                value: type.id ?? type.code ?? type.name,
+                                label: type.name || type.label || type.code,
+                              })),
+                              { value: "other", label: "Other" },
+                            ]}
+                            value={
+                              [
+                                ...taxIdTypes.map((type) => ({
+                                  value: type.id ?? type.code ?? type.name,
+                                  label: type.name || type.label || type.code,
+                                })),
+                                { value: "other", label: "Other" },
+                              ].find(
+                                (opt) =>
+                                  String(opt.value) === String(values.tax_id_type_id)
+                              ) || null
+                            }
+                            onChange={(option) => {
+                              const val = option?.value ?? "";
+                              setFieldValue("tax_id_type_id", val);
+                              setLocalFormData((prev) => ({
+                                ...prev,
+                                tax_id_type_id: val,
+                                ...(val !== "other" ? { tax_id_type_other: "" } : {}),
+                              }));
+                              dispatch(setFormField({ field: "tax_id_type_id", value: val }));
+                              if (val !== "other") {
+                                setFieldValue("tax_id_type_other", "");
+                                dispatch(setFormField({ field: "tax_id_type_other", value: "" }));
+                              }
+                            }}
+                            onBlur={handleBlur}
+                            placeholder={
+                              taxIdTypesLoading ? "Loading tax types..." : "Select Tax Type..."
+                            }
+                            styles={{
+                              control: (base) => ({
+                                ...base,
+                                minHeight: "50px",
+                                borderColor:
+                                  touched.tax_id_type_id && errors.tax_id_type_id
+                                    ? "#ef4444"
+                                    : "#d1d5db",
+                                borderRadius: "0.5rem",
+                                padding: "0.25rem 0.5rem",
+                                fontSize: "0.875rem",
+                                "&:hover": {
+                                  borderColor:
+                                    touched.tax_id_type_id && errors.tax_id_type_id
+                                      ? "#ef4444"
+                                      : "#9ca3af",
+                                },
+                              }),
+                              placeholder: (base) => ({
+                                ...base,
+                                fontSize: "0.875rem",
+                                color: "#6b7280",
+                              }),
+                              menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                              option: (base, state) => ({
+                                ...base,
+                                fontSize: "0.875rem",
+                                backgroundColor: state.isSelected
+                                  ? "#3b82f6"
+                                  : state.isFocused
+                                    ? "#eff6ff"
+                                    : "white",
+                                color: state.isSelected ? "white" : "#1f2937",
+                              }),
+                            }}
+                          />
+                          {touched.tax_id_type_id && errors.tax_id_type_id && (
+                            <div className="text-red-500 text-xs mt-1 flex items-center">
+                              <FontAwesomeIcon icon={faInfoCircle} className="mr-1 w-3 h-3" />
+                              {errors.tax_id_type_id}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 2. Conditional "Other" Input (Sits to the right of Tax Type in Column 2) */}
+                        {values.tax_id_type_id === "other" && (
+                          <RequiredFormField
+                            id="tax_id_type_other"
+                            label="Specify Tax Type"
+                            name="tax_id_type_other"
+                            value={values.tax_id_type_other || ""}
+                            onChange={enhancedHandleChange("tax_id_type_other", setFieldValue)}
+                            onBlur={handleBlur}
+                            onFocus={() => setActiveField("tax_id_type_other")}
+                            touched={touched.tax_id_type_other}
+                            error={errors.tax_id_type_other}
+                            placeholder="Enter tax type"
+                            activeField={activeField}
+                            fieldStyles={FIELD_STYLES}
+                          />
+                        )}
+
+                        {/* 3. Tax ID (Sits beside Tax Type by default; drops below when "Other" is active) */}
+                        <div>
+                          <RequiredFormField
+                            id="tax_id"
+                            label="Tax ID"
+                            name="tax_id"
+                            value={values.tax_id || ""}
+                            onChange={enhancedHandleChange("tax_id", setFieldValue)}
+                            onBlur={handleBlur}
+                            onFocus={() => setActiveField("tax_id")}
+                            touched={touched.tax_id}
+                            error={errors.tax_id}
+                            placeholder="Enter your Tax ID"
+                            activeField={activeField}
+                            fieldStyles={FIELD_STYLES}
+                          />
+                        </div>
                       </div>
 
                       {/* NEW: PEP Associated Field */}
@@ -6092,7 +6445,7 @@ const Institution = () => {
                     {/* ========== PRINCIPAL ADDRESS ========== */}
                     <div className="mt-8">
                       <h3 className="text-lg font-medium mb-4 text-blue-600 border-b border-blue-200 pb-2">
-                        Principal Address
+                        Principal/Operating Address
                       </h3>
 
                       {/* Same as Registered Address Radio Buttons */}
@@ -7164,6 +7517,18 @@ const Institution = () => {
                             placeholder="Select occupation..."
                           />
 
+                          <RequiredCustomSelect
+                            id="isco_code_id"
+                            label="Occupation Code (ISCO)"
+                            options={iscoCodeOptions}
+                            onChange={enhancedSelectChange("isco_code_id", setFieldValue)}
+                            value={iscoCodeOptions.find(opt => opt.value === values.isco_code_id)}
+                            touched={touched.isco_code_id}
+                            error={errors.isco_code_id}
+                            isLoading={iscoCodesLoading}
+                            placeholder="Select ISCO code..."
+                          />
+
                           {/* ID Document Type and ID Document Number on same row */}
                           <RequiredCustomSelect
                             id="doc_type"
@@ -7210,6 +7575,23 @@ const Institution = () => {
                             isLoading={countriesLoading}
                             isCountryField={true}
                             showPhoneCode={false}
+                          />
+                          <RequiredFormField
+                            id="document_issue_state"
+                            label="ID Issuing State"
+                            name="document_issue_state"
+                            value={values.document_issue_state || ""}
+                            onChange={enhancedHandleChange(
+                              "document_issue_state",
+                              setFieldValue,
+                            )}
+                            onBlur={handleBlur}
+                            onFocus={() => setActiveField("document_issue_state")}
+                            touched={touched.document_issue_state}
+                            error={errors.document_issue_state}
+                            placeholder="Enter issuing state/province"
+                            activeField={activeField}
+                            fieldStyles={FIELD_STYLES}
                           />
                           <RequiredFormField
                             id="id_issued_date"
@@ -8103,6 +8485,8 @@ const Institution = () => {
                         isFieldMandatory={isFieldMandatory}
                         resolveApiFieldName={resolveApiFieldName}
                         mandatoryFieldsMap={mandatoryFieldsMap}
+                        documentUploadTagOptions={documentUploadTagOptions}
+                        taxIdTypes={taxIdTypes}
                       />
                     )}
                   </motion.div>
@@ -8196,6 +8580,81 @@ const Institution = () => {
                                         {doc.description}
                                       </p>
                                     )}
+                                    {/* Document Upload Tag Dropdown */}
+                                    <div className="mt-3">
+                                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                                        Document Tag
+                                      </label>
+                                      <Select
+                                        options={documentUploadTagOptions}
+                                        isLoading={documentUploadTagsLoading}
+                                        isClearable
+                                        placeholder={
+                                          documentUploadTagsLoading
+                                            ? "Loading tags..."
+                                            : "Select document tag..."
+                                        }
+                                        value={
+                                          documentUploadTagOptions.find(
+                                            (opt) =>
+                                              String(opt.value) ===
+                                              String(values.document_tags?.[doc.id])
+                                          ) || null
+                                        }
+                                        onChange={(option) => {
+                                          const tagVal = option ? option.value : "";
+                                          setFieldValue(`document_tags.${doc.id}`, tagVal);
+                                          setLocalFormData((prev) => ({
+                                            ...prev,
+                                            document_tags: {
+                                              ...(prev.document_tags || {}),
+                                              [doc.id]: tagVal,
+                                            },
+                                          }));
+                                        }}
+                                        styles={{
+                                          control: (base) => ({
+                                            ...base,
+                                            minHeight: "38px",
+                                            fontSize: "0.875rem",
+                                            borderColor: "#d1d5db",
+                                            borderRadius: "0.5rem",
+                                          }),
+                                          menu: (base) => ({
+                                            ...base,
+                                            fontSize: "0.875rem",
+                                            zIndex: 9999,
+                                          }),
+                                        }}
+                                      />
+                                    </div>
+
+                                    {/* Document Description Text Field */}
+                                    <div className="mt-3">
+                                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                                        Description
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={values.document_descriptions?.[doc.id] || ""}
+                                        onChange={(e) => {
+                                          const descVal = e.target.value;
+                                          setFieldValue(
+                                            `document_descriptions.${doc.id}`,
+                                            descVal
+                                          );
+                                          setLocalFormData((prev) => ({
+                                            ...prev,
+                                            document_descriptions: {
+                                              ...(prev.document_descriptions || {}),
+                                              [doc.id]: descVal,
+                                            },
+                                          }));
+                                        }}
+                                        placeholder="Enter document description..."
+                                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                      />
+                                    </div>
                                   </div>
                                 );
                               })}
