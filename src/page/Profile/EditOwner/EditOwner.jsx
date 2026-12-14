@@ -31,6 +31,12 @@ import {
   selectDirectorRolesLoading,
   fetchOwnerRoles,
   selectRoles,
+  fetchTaxIdTypes,
+  selectTaxIdTypes,
+  selectTaxIdTypesLoading,
+  fetchDocumentUploadTags,
+  selectDocumentUploadTags,
+  selectDocumentUploadTagsLoading,
 } from '../../../features/Auth/slices/institutionRegistrationSlice';
 
 import { SuccessModal, ErrorModal } from '../Common/StatusModal'
@@ -312,6 +318,10 @@ const EditOwner = () => {
   const directorRoles = useSelector(selectDirectorRoles);
   const directorRolesLoading = useSelector(selectDirectorRolesLoading);
   const ownerRoles = useSelector(selectRoles);
+  const taxIdTypes = useSelector(selectTaxIdTypes);
+  const taxIdTypesLoading = useSelector(selectTaxIdTypesLoading);
+  const documentUploadTags = useSelector(selectDocumentUploadTags);
+  const documentUploadTagsLoading = useSelector(selectDocumentUploadTagsLoading);
 
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -336,13 +346,21 @@ const EditOwner = () => {
     owner_zip_code: '',
     owner_street_address_1: '',
     owner_street_address_2: '',
+    apartment_unit: '',
     owner_city: '',
     owner_state: '',
     owner_designation: '',
+    tax_id_type: '',
+    tax_id_type_other: '',
+    tax_id: '',
     owner_doc_type: '',
     owner_doc_id: '',
     owner_doc_country: '',
     owner_id_issuing_state: '',
+    id_document_file: null,
+    existing_doc_url: '',
+    doc_tag_id: '',
+    doc_description: '',
     director_role_id: '',
     owner_role_id: '',
     is_responsible_person_owner: '1',
@@ -358,7 +376,7 @@ const EditOwner = () => {
   useEffect(() => {
     const fetchOwner = async () => {
       try {
-        const customerUuid = localStorage.getItem('customerUuid');
+        const customerUuid = localStorage.getItem('customer_uuid') || customerId;
         if (!customerUuid) {
           throw new Error('Customer UUID not found');
         }
@@ -410,27 +428,45 @@ const EditOwner = () => {
             owner_email: data.email || '',
             owner_phone_number: data.mobile_number || '',
             owner_phone_number_country_code: data.mobile_number_country_code || '',
-            owner_country_id: data.country_id || '',
+            owner_country_id: data.country_id ? Number(data.country_id) : '',
             ownership_percentage: data.ownership_percentage || 0,
             owner_dob: data.dob || '',
             ssn: data.ssn || '',
-            owner_gender: data.genderid || '',
-            owner_resident_country: data.residentcountry_id || '',
-            owner_nationality: data.nationality_id || '',
+            owner_gender: data.genderid ? Number(data.genderid) : '',
+            owner_resident_country: data.residentcountry_id ? Number(data.residentcountry_id) : '',
+            owner_nationality: data.nationality_id ? Number(data.nationality_id) : '',
             owner_zip_code: data.zip_code || '',
             owner_street_address_1: data.street_address_1 || '',
             owner_street_address_2: data.street_address_2 || '',
+            apartment_unit: data.apartment_unit || '',
             owner_city: data.city || '',
             owner_state: data.province || '',
             owner_designation: data.designation || '',
-            owner_doc_type: data.id_document_type_id || '',
-            owner_doc_id: data.id_document_number || '',
-            owner_doc_country: data.id_issuing_country_id || '',
-            owner_id_issuing_state: data.id_issuing_state || '',
-            director_role_id: data.role_id || '',
-            owner_role_id: data.owner_role_id || '',
-            is_responsible_person_owner: data.is_responsible_person_owner !== undefined ? String(data.is_responsible_person_owner) : '1',
-            needs_access_to_system: data.needs_access_to_system !== undefined ? String(data.needs_access_to_system) : '0',
+            tax_id_type: data.tax_id_type
+              ? Number(data.tax_id_type)
+              : data.tax_id_type_other
+                ? 'others'
+                : '',
+            tax_id_type_other: data.tax_id_type_other || '',
+            tax_id: data.tax_id || '',
+            owner_doc_type: data.doc_type ? Number(data.doc_type) : '',
+            owner_doc_id: data.doc_id || '',
+            owner_doc_country: data.doc_country ? Number(data.doc_country) : '',
+            owner_id_issuing_state: data.doc_state || '',
+            id_document_file: null,
+            existing_doc_url: data.doc_file || '',
+            doc_tag_id: data.doc_tag_id ? Number(data.doc_tag_id) : '',
+            doc_description: data.doc_description || '',
+            director_role_id: data.director_role_id ? Number(data.director_role_id) : '',
+            owner_role_id: data.role_id ? Number(data.role_id) : '',
+            is_responsible_person_owner:
+              data.is_responsible_person_owner !== undefined
+                ? String(data.is_responsible_person_owner)
+                : '1',
+            needs_access_to_system:
+              data.needs_access_to_system !== undefined
+                ? String(data.needs_access_to_system)
+                : '0',
             other_ownership_percentage_datas: data.other_ownership_percentage_datas || [],
           });
         } else {
@@ -455,6 +491,8 @@ const EditOwner = () => {
         await dispatch(fetchIdDocumentTypes());
         await dispatch(fetchDirectorRoles());
         await dispatch(fetchOwnerRoles());
+        await dispatch(fetchTaxIdTypes());
+        await dispatch(fetchDocumentUploadTags());
       } catch (error) {
         console.error('Error fetching dropdown data:', error);
       }
@@ -515,15 +553,15 @@ const EditOwner = () => {
     }
 
     try {
-      const customerUuid = localStorage.getItem('customerUuid');
+      const customerUuid = localStorage.getItem('customer_uuid') || customerId;
       const authCustomerId = localStorage.getItem('authcustomer_id');
 
       if (!customerUuid) {
         throw new Error('Customer UUID not found');
       }
 
-      const payload = {
-        owner_uuid: formData.owner_uuid || "",
+      const rawPayload = {
+        owner_uuid: isCreateMode ? undefined : (formData.owner_uuid || ""),
         owner_type: "individual",
         ownership_percentage: formData.ownership_percentage || "0",
         is_responsible_person_owner: formData.is_responsible_person_owner || "1",
@@ -539,38 +577,47 @@ const EditOwner = () => {
         zip_postal_code: formData.owner_zip_code || "",
         street_address_1: formData.owner_street_address_1 || "",
         street_address_2: formData.owner_street_address_2 || "",
+        apartment_unit: formData.apartment_unit || "",
         city: formData.owner_city || "",
         state_province: formData.owner_state || "",
         gender_id: formData.owner_gender ? parseInt(formData.owner_gender) : "",
         dob: formData.owner_dob || "",
         designation: formData.owner_designation || "",
+        tax_id_type: isOtherTaxIdType ? "" : (formData.tax_id_type || ""),
+        tax_id_type_other: isOtherTaxIdType ? (formData.tax_id_type_other || "") : "",
+        tax_id: formData.tax_id || "",
         id_document_type_id: formData.owner_doc_type ? parseInt(formData.owner_doc_type) : "",
         id_document_number: formData.owner_doc_id || "",
         id_issuing_country_id: formData.owner_doc_country ? parseInt(formData.owner_doc_country) : "",
         id_issuing_state: formData.owner_id_issuing_state || "",
+        doc_tag_id: formData.doc_tag_id ? parseInt(formData.doc_tag_id) : "",
+        doc_description: formData.doc_description || "",
         director_role_id: formData.director_role_id ? parseInt(formData.director_role_id) : "",
         needs_access_to_system: formData.needs_access_to_system || "0",
         role_id: formData.needs_access_to_system === '1' && formData.owner_role_id ? parseInt(formData.owner_role_id) : "",
         ssn: formData.ssn || "",
-        other_ownership_percentage_datas: otherOwners.map((owner) => ({
-          other_owner_uuid: owner.owner_uuid,
-          other_ownership_percentage: owner.ownership_percentage,
-        })),
         updated_user_type: "customer",
         updated_user_id: authCustomerId ? parseInt(authCustomerId) : "",
       };
-      Object.keys(payload).forEach(key => {
-        if (payload[key] === null || payload[key] === undefined) {
-          delete payload[key];
+
+      const submitData = new FormData();
+      Object.entries(rawPayload).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          submitData.append(key, value);
         }
       });
 
-      if (isCreateMode) {
-        delete payload.owner_uuid;
+      if (formData.id_document_file instanceof File) {
+        submitData.append("id_document_file", formData.id_document_file);
       }
 
+      otherOwners.forEach((owner, idx) => {
+        submitData.append(`other_ownership_percentage_datas[${idx}][other_owner_uuid]`, owner.owner_uuid);
+        submitData.append(`other_ownership_percentage_datas[${idx}][other_ownership_percentage]`, owner.ownership_percentage);
+      });
+
       console.log('📤 Form Data:', formData);
-      console.log('📤 Sending payload:', payload);
+      console.log('📤 Sending payload:', rawPayload);
 
       const endpoint = isCreateMode
         ? `${API_URL}/customers/add-owner-detail/${customerUuid}`
@@ -578,8 +625,13 @@ const EditOwner = () => {
 
       const response = await axios.post(
         endpoint,
-        payload,
-        { headers: { Authorization: `Bearer ${authtoken}` } }
+        submitData,
+        {
+          headers: {
+            Authorization: `Bearer ${authtoken}`,
+            'Content-Type': 'multipart/form-data',
+          },
+        }
       );
 
       console.log('📥 API Response:', response.data);
@@ -678,6 +730,45 @@ const EditOwner = () => {
       label: role.name,
     }));
   }, [ownerRoles]);
+
+  const taxIdTypeOptions = useMemo(() => {
+    const baseOptions =
+      taxIdTypes && Array.isArray(taxIdTypes)
+        ? taxIdTypes.map((item) => ({
+          value: item.id ?? item.value ?? item.name,
+          label: item.name || item.label,
+        }))
+        : [];
+
+    const hasOther = baseOptions.some(
+      (opt) =>
+        String(opt.value).toLowerCase() === 'other' ||
+        String(opt.value).toLowerCase() === 'others' ||
+        String(opt.label).toLowerCase() === 'other' ||
+        String(opt.label).toLowerCase() === 'others'
+    );
+
+    if (!hasOther) {
+      baseOptions.push({ value: 'others', label: 'Others' });
+    }
+
+    return baseOptions;
+  }, [taxIdTypes]);
+
+  const isOtherTaxIdType = useMemo(() => {
+    const selected = taxIdTypeOptions.find((opt) => opt.value === formData.tax_id_type);
+    const val = String(formData.tax_id_type || '').toLowerCase();
+    const lbl = String(selected?.label || '').toLowerCase();
+    return val === 'other' || val === 'others' || lbl === 'other' || lbl === 'others';
+  }, [taxIdTypeOptions, formData.tax_id_type]);
+
+  const documentTagOptions = useMemo(() => {
+    if (!documentUploadTags || !Array.isArray(documentUploadTags)) return [];
+    return documentUploadTags.map((tag) => ({
+      value: tag.id,
+      label: tag.name || tag.tag_name || tag.label,
+    }));
+  }, [documentUploadTags]);
 
   const otherOwners = useMemo(() => {
     return allOwners.filter((owner) => owner.owner_uuid !== formData.owner_uuid);
@@ -1093,11 +1184,84 @@ const EditOwner = () => {
                     placeholder="Enter suite or apartment number"
                   />
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    id="apartment_unit"
+                    label="Apartment / Unit (Optional)"
+                    name="apartment_unit"
+                    value={formData.apartment_unit}
+                    onChange={handleChange('apartment_unit')}
+                    onBlur={() => setTouched(prev => ({ ...prev, apartment_unit: true }))}
+                    touched={touched.apartment_unit}
+                    error={errors.apartment_unit}
+                    placeholder="Enter apartment or unit number"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* ID Documents */}
-            <div className="mt-6">
+            {/* Tax & ID Documents */}
+            <div className="mt-6 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <CustomSelect
+                  id="tax_id_type"
+                  label="Tax ID Type"
+                  options={taxIdTypeOptions}
+                  value={
+                    taxIdTypeOptions.find(
+                      (opt) => String(opt.value) === String(formData.tax_id_type)
+                    ) || null
+                  }
+                  onChange={(option) => {
+                    const nextVal = option?.value ?? '';
+                    const nextLabel = String(option?.label || '').toLowerCase();
+                    const keepOther =
+                      String(nextVal).toLowerCase() === 'other' ||
+                      String(nextVal).toLowerCase() === 'others' ||
+                      nextLabel === 'other' ||
+                      nextLabel === 'others';
+                    setFormData(prev => ({
+                      ...prev,
+                      tax_id_type: nextVal,
+                      tax_id_type_other: keepOther ? prev.tax_id_type_other : '',
+                    }));
+                    setTouched(prev => ({ ...prev, tax_id_type: true }));
+                  }}
+                  touched={touched.tax_id_type}
+                  error={errors.tax_id_type}
+                  isLoading={taxIdTypesLoading}
+                  placeholder="Select tax ID type"
+                />
+
+                {isOtherTaxIdType && (
+                  <FormField
+                    id="tax_id_type_other"
+                    label="Specify Tax ID Type"
+                    name="tax_id_type_other"
+                    value={formData.tax_id_type_other}
+                    onChange={handleChange('tax_id_type_other')}
+                    onBlur={() => setTouched(prev => ({ ...prev, tax_id_type_other: true }))}
+                    touched={touched.tax_id_type_other}
+                    error={errors.tax_id_type_other}
+                    required={true}
+                    placeholder="Enter tax ID type"
+                  />
+                )}
+
+                <FormField
+                  id="tax_id"
+                  label="Tax ID"
+                  name="tax_id"
+                  value={formData.tax_id}
+                  onChange={handleChange('tax_id')}
+                  onBlur={() => setTouched(prev => ({ ...prev, tax_id: true }))}
+                  touched={touched.tax_id}
+                  error={errors.tax_id}
+                  placeholder="Enter tax ID"
+                />
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <CustomSelect
                   id="owner_doc_type"
@@ -1148,6 +1312,86 @@ const EditOwner = () => {
                   placeholder="Enter issuing state"
                 />
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <CustomSelect
+                  id="doc_tag_id"
+                  label="Document Tag"
+                  options={documentTagOptions}
+                  value={documentTagOptions.find(opt => opt.value === formData.doc_tag_id) || null}
+                  onChange={handleSelectChange('doc_tag_id')}
+                  touched={touched.doc_tag_id}
+                  error={errors.doc_tag_id}
+                  isLoading={documentUploadTagsLoading}
+                  placeholder="Select document tag"
+                />
+
+                <div className="space-y-2">
+                  <label htmlFor="id_document_file" className="block text-sm font-medium text-gray-700">
+                    Document File
+                  </label>
+                  <input
+                    id="id_document_file"
+                    name="id_document_file"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      setFormData(prev => ({ ...prev, id_document_file: file }));
+                      setTouched(prev => ({ ...prev, id_document_file: true }));
+                    }}
+                    className={`${FIELD_STYLES.base} file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100`}
+                  />
+                  {formData.id_document_file ? (
+                    <p className="text-xs text-gray-600 truncate">
+                      Selected: {formData.id_document_file.name}
+                    </p>
+                  ) : formData.existing_doc_url ? (
+                    <div className="mt-2 p-2.5 border border-gray-200 rounded-lg bg-gray-50 flex items-center gap-3">
+                      {/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(formData.existing_doc_url) && (
+                        <img
+                          src={formData.existing_doc_url}
+                          alt="Uploaded document"
+                          className="w-14 h-14 object-cover rounded border border-gray-300 shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-600 truncate">
+                          {decodeURIComponent(formData.existing_doc_url.split('/').pop())}
+                        </p>
+                        <a
+                          href={formData.existing_doc_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-medium text-blue-600 hover:underline inline-block mt-0.5"
+                        >
+                          View uploaded document
+                        </a>
+                      </div>
+                    </div>
+                  ) : null}
+                  {touched.id_document_file && errors.id_document_file && (
+                    <div className="text-red-500 text-xs mt-1 flex items-center">
+                      <FaInfoCircle className="mr-1 w-3 h-3" />
+                      {errors.id_document_file}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <FormField
+                id="doc_description"
+                label="Document Description"
+                name="doc_description"
+                as="textarea"
+                rows={3}
+                value={formData.doc_description}
+                onChange={handleChange('doc_description')}
+                onBlur={() => setTouched(prev => ({ ...prev, doc_description: true }))}
+                touched={touched.doc_description}
+                error={errors.doc_description}
+                placeholder="Enter document description"
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

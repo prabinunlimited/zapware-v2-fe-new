@@ -2984,8 +2984,8 @@ const Profile = () => {
                             {item.status ? (
                               <span
                                 className={`text-sm px-2 py-0.5 rounded-full ${item.status === "success"
-                                    ? "bg-green-100 text-green-800"
-                                    : "bg-gray-100 text-gray-800"
+                                  ? "bg-green-100 text-green-800"
+                                  : "bg-gray-100 text-gray-800"
                                   }`}
                               >
                                 {item.value || "N/A"}
@@ -3403,16 +3403,20 @@ const Profile = () => {
 
                     <div className="space-y-3">
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Full Name:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                          {owner.name || `${owner.first_name} ${owner.last_name}`.trim() || "N/A"}
+                          {owner.name ||
+                            `${owner.first_name || ""} ${owner.middle_name || ""} ${owner.last_name || ""}`
+                              .replace(/\s+/g, " ")
+                              .trim() ||
+                            "N/A"}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-start gap-2">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px] flex-shrink-0">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px] flex-shrink-0">
                           Email:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 min-w-0 break-words">
@@ -3421,16 +3425,18 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Phone:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                          {owner.mobile_number ? `${owner.mobile_number_country_code || ''} ${owner.mobile_number}` : "N/A"}
+                          {owner.mobile_number
+                            ? `${owner.mobile_number_country_code || ""} ${owner.mobile_number}`.trim()
+                            : "N/A"}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Date of Birth:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
@@ -3439,7 +3445,34 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Gender:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.gendername || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Nationality:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.nationality_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Resident Country:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.residentcountry_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Country:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
@@ -3448,7 +3481,178 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          State / Province:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.province || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          City:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.city || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Street Address 1:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                          {owner.street_address_1 || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.street_address_2 && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            Street Address 2:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                            {owner.street_address_2}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Apartment / Unit:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.apartment_unit || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ZIP / Postal Code:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.zip_code || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.ssn && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            SSN:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                            {formatSSN(owner.ssn)}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Tax ID Type:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 uppercase">
+                          {owner.tax_id_type_name || owner.tax_id_type_other || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.tax_id_type_name && owner.tax_id_type_other && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            Other Tax ID Type:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                            {owner.tax_id_type_other}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Tax ID:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.tax_id || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Document Type:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.id_document_type_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Document Number:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_id || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Issuing Country:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doccountry_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Issuing State:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_state || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document Tag:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.document_upload_tag_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document Description:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                          {owner.doc_description || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document File:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_file ? (
+                            <a
+                              href={owner.doc_file}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 hover:underline"
+                            >
+                              <FaEye className="w-3.5 h-3.5" />
+                              View Document
+                            </a>
+                          ) : (
+                            "N/A"
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Owner Type:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 capitalize">
@@ -3457,20 +3661,22 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           KYC Status:
                         </span>
-                        <span className={`text-sm font-medium px-2 py-1 rounded-full ${owner.kyc_status === 1
-                          ? "bg-green-100 text-green-800"
-                          : "bg-yellow-100 text-yellow-800"
-                          }`}>
+                        <span
+                          className={`text-sm font-medium px-2 py-1 rounded-full ${owner.kyc_status === 1
+                              ? "bg-green-100 text-green-800"
+                              : "bg-yellow-100 text-yellow-800"
+                            }`}
+                        >
                           {owner.kyc_status === 1 ? "Verified" : "Pending"}
                         </span>
                       </div>
 
                       {owner.needs_access_to_system === 1 && (
                         <div className="flex justify-between items-start">
-                          <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                             System Access:
                           </span>
                           <span className="text-sm font-medium text-blue-600 bg-blue-100 px-2 py-1 rounded-full">
