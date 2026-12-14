@@ -799,7 +799,7 @@ const initialState = {
     receiveAmount: "",
     sendCurrency: null,
     receiveCurrency: null,
-    paymentMethod: "bank",
+    paymentMethod: "manual", // Changed from "bank" while Bank Transfer is disabled
     exchangeRate: 0,
     fee: 0,
     conversionId: null,
