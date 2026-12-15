@@ -452,8 +452,16 @@ const Profile = () => {
   const [documentTypes, setDocumentTypes] = useState([]);
   const [showDocumentDropdown, setShowDocumentDropdown] = useState(false);
   const [selectedDocumentType, setSelectedDocumentType] = useState(null);
+  const [selectedDocumentTag, setSelectedDocumentTag] = useState(null);
+  const [documentDescription, setDocumentDescription] = useState("");
   const [documentUploadLoading, setDocumentUploadLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [updatingDocument, setUpdatingDocument] = useState(null);
+  const [updateDocTypeId, setUpdateDocTypeId] = useState("");
+  const [updateDocTag, setUpdateDocTag] = useState(null);
+  const [updateDocDescription, setUpdateDocDescription] = useState("");
+  const [updateDocFile, setUpdateDocFile] = useState(null);
+  const [updateDocLoading, setUpdateDocLoading] = useState(false);
 
   const [newIdDocumentNumber, setNewIdDocumentNumber] = useState("");
   const [newIdDocumentTypeId, setNewIdDocumentTypeId] = useState("");
@@ -871,7 +879,14 @@ const Profile = () => {
               headers: { Authorization: `Bearer ${authtoken}` },
             });
             setUploadedDocuments(response.data);
+            if (documentTypes.length === 0) {
+              fetchDocumentTypes();
+            }
+            if (documentUploadTags.length === 0) {
+              dispatch(fetchDocumentUploadTags());
+            }
             break;
+
           default:
             break;
         }
@@ -1875,6 +1890,14 @@ const Profile = () => {
     }
   };
 
+  const closeDocumentDropdown = () => {
+    setShowDocumentDropdown(false);
+    setSelectedDocumentType(null);
+    setSelectedDocumentTag(null);
+    setDocumentDescription("");
+    setSelectedFile(null);
+  };
+
   // Handle document upload
   const handleDocumentUpload = async () => {
     // Validate selections
@@ -1914,6 +1937,10 @@ const Profile = () => {
       formData.append('customerUuid', customerUuid);
       formData.append('documentTypeId', selectedDocumentType.id);
       formData.append('document', selectedFile);
+      formData.append("tag_id", selectedDocumentTag?.value || "");
+      formData.append("description", documentDescription.trim());
+      formData.append("created_user_type", "customer");
+      formData.append("created_by", customerUuid);
 
       console.log("📄 Uploading document:", {
         customerUuid,
@@ -1921,7 +1948,9 @@ const Profile = () => {
         documentTypeName: selectedDocumentType.name || selectedDocumentType.document_type,
         fileName: selectedFile.name,
         fileSize: selectedFile.size,
-        fileType: selectedFile.type
+        fileType: selectedFile.type,
+        created_user_type: "customer",
+        created_by: customerUuid,
       });
 
       // Make API call
@@ -1956,9 +1985,7 @@ const Profile = () => {
         setIsModalOpen(true);
 
         // Reset form
-        setShowDocumentDropdown(false);
-        setSelectedDocumentType(null);
-        setSelectedFile(null);
+        closeDocumentDropdown();
       } else {
         throw new Error(response.data.message || "Failed to upload document");
       }
@@ -1975,6 +2002,91 @@ const Profile = () => {
       setDocumentUploadLoading(false);
     }
   };
+
+  const handleOpenUpdateDocument = (doc) => {
+    if (documentTypes.length === 0) {
+      fetchDocumentTypes();
+    }
+    if (documentUploadTags.length === 0) {
+      dispatch(fetchDocumentUploadTags());
+    }
+
+    setUpdatingDocument(doc);
+    setUpdateDocTypeId(doc.documenttypeid ? String(doc.documenttypeid) : "");
+    const matchedTag =
+      toOpts(documentUploadTags).find(
+        (opt) => String(opt.value) === String(doc.tag_id)
+      ) || null;
+    setUpdateDocTag(matchedTag);
+    setUpdateDocDescription(doc.description || "");
+    setUpdateDocFile(null);
+  };
+
+  const handleUpdateDocumentSubmit = async () => {
+    if (!updatingDocument) return;
+
+    setUpdateDocLoading(true);
+    try {
+      const customerUuid = getCustomerUuid();
+      if (!customerUuid) {
+        throw new Error("Customer UUID not found. Please logout and login again.");
+      }
+
+      const formData = new FormData();
+      formData.append("customerUuid", customerUuid);
+      formData.append("documentTypeId", updateDocTypeId || updatingDocument.documenttypeid || "");
+      if (updateDocFile) {
+        formData.append("document", updateDocFile);
+      }
+      formData.append("tag_id", updateDocTag?.value || "");
+      formData.append("description", updateDocDescription.trim());
+      formData.append("doc_uuid", updatingDocument.uuid);
+      formData.append("updated_user_type", "customer");
+      formData.append("updated_by", customerUuid);
+
+      const response = await axios.post(
+        `${API_URL}/customers/update-document`,
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${authtoken}`,
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      if (response.data.status === "success") {
+        const refreshResponse = await axios.get(
+          `${API_URL}/customers/uploaded-documents/${customerUuid}`,
+          { headers: { Authorization: `Bearer ${authtoken}` } }
+        );
+        setUploadedDocuments(refreshResponse.data);
+
+        setModalData({
+          isOpen: true,
+          title: "Success",
+          message: "Document updated successfully!",
+          type: "success",
+        });
+        setIsModalOpen(true);
+        setUpdatingDocument(null);
+      } else {
+        throw new Error(response.data.message || "Failed to update document");
+      }
+    } catch (err) {
+      console.error("❌ Failed to update document:", err);
+      setModalData({
+        isOpen: true,
+        title: "Update Failed",
+        message: err.response?.data?.message || err.message || "Failed to update document. Please try again.",
+        type: "error",
+      });
+      setIsModalOpen(true);
+    } finally {
+      setUpdateDocLoading(false);
+    }
+  };
+
 
   const handleNewIdFileChange = (event) => {
     const file = event.target.files[0];
@@ -3666,8 +3778,8 @@ const Profile = () => {
                         </span>
                         <span
                           className={`text-sm font-medium px-2 py-1 rounded-full ${owner.kyc_status === 1
-                              ? "bg-green-100 text-green-800"
-                              : "bg-yellow-100 text-yellow-800"
+                            ? "bg-green-100 text-green-800"
+                            : "bg-yellow-100 text-yellow-800"
                             }`}
                         >
                           {owner.kyc_status === 1 ? "Verified" : "Pending"}
@@ -3749,13 +3861,14 @@ const Profile = () => {
               <div className="relative w-full sm:w-auto">
                 <motion.button
                   onClick={() => {
-                    if (!showDocumentDropdown) {
-                      fetchDocumentTypes();
-                    }
-                    setShowDocumentDropdown(!showDocumentDropdown);
                     if (showDocumentDropdown) {
-                      setSelectedDocumentType(null);
-                      setSelectedFile(null);
+                      closeDocumentDropdown();
+                    } else {
+                      fetchDocumentTypes();
+                      if (documentUploadTags.length === 0) {
+                        dispatch(fetchDocumentUploadTags());
+                      }
+                      setShowDocumentDropdown(true);
                     }
                   }}
                   whileHover={{ scale: 1.02 }}
@@ -3781,11 +3894,7 @@ const Profile = () => {
                     {/* Backdrop for mobile */}
                     <div
                       className="fixed inset-0 bg-black bg-opacity-50 z-40 sm:hidden"
-                      onClick={() => {
-                        setShowDocumentDropdown(false);
-                        setSelectedDocumentType(null);
-                        setSelectedFile(null);
-                      }}
+                      onClick={closeDocumentDropdown}
                     ></div>
 
                     <motion.div
@@ -3799,11 +3908,7 @@ const Profile = () => {
 
                       {/* Close button for mobile */}
                       <button
-                        onClick={() => {
-                          setShowDocumentDropdown(false);
-                          setSelectedDocumentType(null);
-                          setSelectedFile(null);
-                        }}
+                        onClick={closeDocumentDropdown}
                         className="absolute top-3 right-3 p-1.5 hover:bg-gray-100 rounded-full transition-colors sm:hidden"
                       >
                         <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3850,6 +3955,36 @@ const Profile = () => {
                           )}
                         </div>
 
+                        {/* Document Tag Selection */}
+                        <div className="mb-4">
+                          <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                            Document Tag
+                          </label>
+                          <Select
+                            options={toOpts(documentUploadTags)}
+                            value={selectedDocumentTag}
+                            onChange={(option) => setSelectedDocumentTag(option)}
+                            placeholder="Select document tag"
+                            isSearchable
+                            isClearable
+                            classNamePrefix="react-select"
+                          />
+                        </div>
+
+                        {/* Document Description */}
+                        <div className="mb-4">
+                          <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                            Description
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={documentDescription}
+                            onChange={(e) => setDocumentDescription(e.target.value)}
+                            placeholder="Enter document description"
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
+                        </div>
+
                         {/* File Upload */}
                         <div className="mb-4">
                           <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
@@ -3894,11 +4029,7 @@ const Profile = () => {
                         {/* Action Buttons */}
                         <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 justify-end">
                           <button
-                            onClick={() => {
-                              setShowDocumentDropdown(false);
-                              setSelectedDocumentType(null);
-                              setSelectedFile(null);
-                            }}
+                            onClick={closeDocumentDropdown}
                             className="px-4 py-2.5 sm:py-2 text-sm text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors w-full sm:w-auto"
                           >
                             Cancel
@@ -3985,20 +4116,30 @@ const Profile = () => {
                             </span>
                           </div>
                         )}
-
-                        {doc.file_path && (
-                          <div className="pt-2">
+                        <div className="pt-2 flex items-center justify-between gap-3 border-t border-gray-100">
+                          {doc.file_path ? (
                             <a
                               href={doc.file_path}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center text-blue-600 hover:text-blue-800 text-xs sm:text-sm font-medium transition-colors"
                             >
-                              <FaFileAlt className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
-                              View Document
+                              <FaEye className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                              View
                             </a>
-                          </div>
-                        )}
+                          ) : (
+                            <span />
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenUpdateDocument(doc)}
+                            className="inline-flex items-center text-emerald-600 hover:text-emerald-800 text-xs sm:text-sm font-medium transition-colors"
+                          >
+                            <FaEdit className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                            Update
+                          </button>
+                        </div>
                       </div>
                     </motion.div>
                   ))}
@@ -4649,6 +4790,191 @@ const Profile = () => {
               ) : (
                 <p className="text-gray-500 text-sm">No document available.</p>
               )}
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Update Document Modal */}
+      {updatingDocument && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-xl shadow-xl max-w-md w-full p-6"
+          >
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-gray-800">
+                Update Document
+              </h3>
+              <button
+                onClick={() => setUpdatingDocument(null)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <FaTimesCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Document Type
+                </label>
+                <select
+                  value={updateDocTypeId}
+                  onChange={(e) => setUpdateDocTypeId(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                >
+                  <option value="">Select document type</option>
+                  {documentTypes.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Document Tag
+                </label>
+                <Select
+                  options={toOpts(documentUploadTags)}
+                  value={updateDocTag}
+                  onChange={(opt) => setUpdateDocTag(opt)}
+                  placeholder="Select document tag"
+                  isSearchable
+                  isClearable
+                  classNamePrefix="react-select"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={updateDocDescription}
+                  onChange={(e) => setUpdateDocDescription(e.target.value)}
+                  placeholder="Enter document description"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                  Document File
+                </label>
+
+                {updatingDocument.file_path && !updateDocFile ? (
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FaFileAlt className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                      <span className="text-xs sm:text-sm text-gray-700 truncate">
+                        {decodeURIComponent(
+                          updatingDocument.file_path.split("/").pop().replace(/^\d+_/, "")
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <a
+                        href={updatingDocument.file_path}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-medium text-blue-600 hover:text-blue-800 px-2 py-1 rounded hover:bg-blue-50 transition-colors"
+                      >
+                        View
+                      </a>
+                      <label
+                        htmlFor="update-doc-file-input"
+                        className="text-xs font-medium text-emerald-600 hover:text-emerald-800 px-2 py-1 rounded hover:bg-emerald-50 cursor-pointer transition-colors"
+                      >
+                        Replace
+                      </label>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FaCheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                      <span className="text-xs sm:text-sm text-gray-800 truncate">
+                        {updateDocFile ? updateDocFile.name : "Select a file"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <label
+                        htmlFor="update-doc-file-input"
+                        className="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                      >
+                        {updateDocFile ? "Change" : "Browse"}
+                      </label>
+                      {updatingDocument.file_path && (
+                        <button
+                          type="button"
+                          onClick={() => setUpdateDocFile(null)}
+                          className="text-xs font-medium text-gray-500 hover:text-gray-700"
+                        >
+                          Keep Current
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <input
+                  id="update-doc-file-input"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      if (file.size > 10 * 1024 * 1024) {
+                        setModalData({
+                          isOpen: true,
+                          title: "File Too Large",
+                          message: "Please upload a file smaller than 10MB.",
+                          type: "error",
+                        });
+                        setIsModalOpen(true);
+                        e.target.value = "";
+                        return;
+                      }
+                      setUpdateDocFile(file);
+                    }
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => setUpdatingDocument(null)}
+                className="px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleUpdateDocumentSubmit}
+                disabled={updateDocLoading}
+                className={`px-4 py-2 text-sm text-white rounded-lg transition-colors flex items-center gap-2 ${headerColorProps.className}`}
+                style={headerColorProps.style}
+              >
+                {updateDocLoading ? (
+                  <>
+                    <RingLoader size={16} color="#ffffff" />
+                    <span>Updating...</span>
+                  </>
+                ) : (
+                  "Update"
+                )}
+              </button>
             </div>
           </motion.div>
         </div>
