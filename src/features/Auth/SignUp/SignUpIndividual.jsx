@@ -3282,22 +3282,24 @@ function SignUpIndividualContent() {
                     ) : null}
                   </div>
 
-
-                  {/* Purpose of Account - Text Field */}
+                  {/* Purpose of Account - Textarea Field */}
                   {shouldShowPurposeOfAccount && (
-                    <div>
-                      <label htmlFor="purpose_of_account" className="block text-sm font-medium text-gray-700 mb-2.5">
+                    <div className="md:col-span-2">
+                      <label
+                        htmlFor="purpose_of_account"
+                        className="block text-sm font-medium text-gray-700 mb-2.5"
+                      >
                         Purpose of Account{reqMark("purpose_of_account", shouldShowPurposeOfAccount)}
                       </label>
-                      <input
+                      <textarea
                         id="purpose_of_account"
                         name="purpose_of_account"
-                        type="text"
+                        rows={5}
                         placeholder="e.g., Personal savings, Business transactions, Investment"
                         onChange={handlePurposeOfAccountChange}
                         onBlur={formik.handleBlur}
                         value={formik.values.purpose_of_account}
-                        className={`w-full px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${formik.touched.purpose_of_account && formik.errors.purpose_of_account
+                        className={`w-full min-h-[140px] px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 resize-y ${formik.touched.purpose_of_account && formik.errors.purpose_of_account
                           ? "border-red-400 focus:ring-red-500/30 focus:border-red-500"
                           : "border-gray-200 focus:ring-blue-500/30 focus:border-blue-500"
                           } shadow-sm`}
@@ -3305,7 +3307,11 @@ function SignUpIndividualContent() {
                       {formik.touched.purpose_of_account && formik.errors.purpose_of_account ? (
                         <p className="text-red-500 text-xs mt-2 flex items-center">
                           <svg className="w-3.5 h-3.5 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                            <path
+                              fillRule="evenodd"
+                              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                              clipRule="evenodd"
+                            />
                           </svg>
                           {formik.errors.purpose_of_account}
                         </p>
@@ -3643,28 +3649,35 @@ function SignUpIndividualContent() {
                     </div>
                   </div>
 
-                  {/* Monthly Expected Activity - Text Field */}
-                  <div>
-                    <label htmlFor="monthly_expected_activity" className="block text-sm font-medium text-gray-700 mb-2.5">
+                  {/* Monthly Expected Activity - Textarea Field */}
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor="monthly_expected_activity"
+                      className="block text-sm font-medium text-gray-700 mb-2.5"
+                    >
                       Monthly Expected Activity{reqMark("monthly_expected_activity", false)}
                     </label>
-                    <input
+                    <textarea
                       id="monthly_expected_activity"
                       name="monthly_expected_activity"
-                      type="text"
+                      rows={5}
                       placeholder="e.g., $1,000 - $5,000, 10-20 transactions"
                       onChange={handleMonthlyExpectedActivityChange}
                       onBlur={formik.handleBlur}
                       value={formik.values.monthly_expected_activity}
-                      className={`w-full px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${formik.touched.monthly_expected_activity && formik.errors.monthly_expected_activity
-                        ? "border-red-400 focus:ring-red-500/30 focus:border-red-500"
-                        : "border-gray-200 focus:ring-blue-500/30 focus:border-blue-500"
+                      className={`w-full min-h-[140px] px-4 py-3.5 border rounded-xl transition-all duration-200 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 resize-y ${formik.touched.monthly_expected_activity && formik.errors.monthly_expected_activity
+                          ? "border-red-400 focus:ring-red-500/30 focus:border-red-500"
+                          : "border-gray-200 focus:ring-blue-500/30 focus:border-blue-500"
                         } shadow-sm`}
                     />
                     {formik.touched.monthly_expected_activity && formik.errors.monthly_expected_activity ? (
                       <p className="text-red-500 text-xs mt-2 flex items-center">
                         <svg className="w-3.5 h-3.5 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                          <path
+                            fillRule="evenodd"
+                            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                            clipRule="evenodd"
+                          />
                         </svg>
                         {formik.errors.monthly_expected_activity}
                       </p>
