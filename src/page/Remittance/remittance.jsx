@@ -227,14 +227,14 @@ const Remittance = () => {
   // Professional payment method options
   const paymentOptions = useMemo(
     () => [
-      {
-        value: "bank",
-        label: "Bank Transfer",
-        // description: "Direct wire transfer",
-        icon: <MdAccountBalance className="w-5 h-5" />,
-        color: "blue",
-        gradient: "from-blue-500 to-blue-600",
-      },
+      // {
+      //   value: "bank",
+      //   label: "Bank Transfer",
+      //   // description: "Direct wire transfer",
+      //   icon: <MdAccountBalance className="w-5 h-5" />,
+      //   color: "blue",
+      //   gradient: "from-blue-500 to-blue-600",
+      // },
       {
         value: "manual",
         label: "Manual",
@@ -866,21 +866,23 @@ const Remittance = () => {
       setDeliveryTimeData(null);
       return;
     }
-
-    if (!formData.paymentMethod) return;
+    const partnerUuid = localStorage.getItem("partner_uuid"); 
+    if (!formData.paymentMethod || !partnerUuid) return;
 
     let isMounted = true;
     setDeliveryTimeLoading(true);
 
     const token = localStorage.getItem("bearertoken");
 
-    fetch(`${API_URL}/remit-type/${formData.paymentMethod}`, {
+    fetch(
+      `${API_URL}/transactions/remittance-type/${formData.paymentMethod}/${partnerUuid}`,
+      {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => res.json())
       .then((data) => {
         if (isMounted) {
-          setDeliveryTimeData(data);
+          setDeliveryTimeData(Array.isArray(data?.data) ? data.data[0] : data);
           setDeliveryTimeLoading(false);
         }
       })
@@ -1613,6 +1615,7 @@ const Remittance = () => {
       purpose: formData.purpose?.value || formData.purpose,
       income_source: formData.incomeSource?.value || formData.incomeSource,
       occupation: formData.occupation || "",
+      remarks: formData.remarks || "",
       relation: formData.relation?.value || formData.relation || "",
       payout_method: formData.payout_method?.value || formData.paymentMethod,
 
@@ -2065,6 +2068,7 @@ const Remittance = () => {
       incomeSource: sanitizeOption(formData.incomeSource),
       relation: sanitizeOption(formData.relation),
       occupation: formData.occupation,
+      remarks: formData.remarks,
       payout_method: sanitizeOption(formData.payout_method),
       agreeToTerms: formData.agreeToTerms,
       // NOTE: File objects can't survive JSON.stringify/sessionStorage — omit `document`
@@ -2100,6 +2104,7 @@ const Remittance = () => {
           if (restoredState.incomeSource) dispatch(setFormField({ field: "incomeSource", value: restoredState.incomeSource }));
           if (restoredState.relation) dispatch(setFormField({ field: "relation", value: restoredState.relation }));
           if (restoredState.occupation) dispatch(setFormField({ field: "occupation", value: restoredState.occupation }));
+          if (restoredState.remarks) dispatch(setFormField({ field: "remarks", value: restoredState.remarks }));
           if (restoredState.payout_method) dispatch(setFormField({ field: "payout_method", value: restoredState.payout_method }));
           if (restoredState.agreeToTerms) dispatch(setFormField({ field: "agreeToTerms", value: restoredState.agreeToTerms }));
 

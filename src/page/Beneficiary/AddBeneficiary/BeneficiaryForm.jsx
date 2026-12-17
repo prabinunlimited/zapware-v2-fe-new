@@ -2883,9 +2883,37 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
         {/* LOCAL TRANSFERS */}
         {account.rails === "Local" && (
           <div className="space-y-6">
-            {/* USD Local Transfer */}
             {accountCurrency === "USD" && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="mb-4">
+                  <FieldLabel required>Bank Name</FieldLabel>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                    placeholder="Enter Bank Name"
+                    value={account.bankName || ""}
+                    onChange={(e) =>
+                      handleBankAccountChange(index, "bankName", e.target.value)
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="mb-4">
+                  <FieldLabel required info="Bank Identifier Code">
+                    SWIFT/BIC Code
+                  </FieldLabel>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                    placeholder="Enter SWIFT/BIC code"
+                    value={account.swift || ""}
+                    onChange={(e) =>
+                      handleBankAccountChange(index, "swift", e.target.value)
+                    }
+                    required
+                  />
+                </div>
                 <div className="mb-4">
                   <FieldLabel required>
                     Payment Method
@@ -3093,6 +3121,35 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
             {accountCurrency === "EUR" && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="mb-4">
+                  <FieldLabel required>Bank Name</FieldLabel>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                    placeholder="Enter Bank Name"
+                    value={account.bankName || ""}
+                    onChange={(e) =>
+                      handleBankAccountChange(index, "bankName", e.target.value)
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="mb-4">
+                  <FieldLabel required info="Bank Identifier Code">
+                    SWIFT/BIC Code
+                  </FieldLabel>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                    placeholder="Enter SWIFT/BIC code"
+                    value={account.swift || ""}
+                    onChange={(e) =>
+                      handleBankAccountChange(index, "swift", e.target.value)
+                    }
+                    required
+                  />
+                </div>
+                <div className="mb-4">
                   <FieldLabel required>
                     IBAN Number
                   </FieldLabel>
@@ -3138,6 +3195,24 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
             {/* AED Local Transfer */}
             {accountCurrency === "AED" && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="mb-4">
+                  <FieldLabel required>Bank Country</FieldLabel>
+                  <select
+                    className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                    value={account.bankCountry || ""}
+                    onChange={(e) =>
+                      handleBankAccountChange(index, "bankCountry", e.target.value)
+                    }
+                    required
+                  >
+                    <option value="">-- Select Bank Country --</option>
+                    {countries.map((country) => (
+                      <option key={country.id} value={country.id}>
+                        {country.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="mb-4">
                   <FieldLabel required>
                     IBAN Number
@@ -3559,6 +3634,59 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
                         </option>
                       ))}
                     </select>
+                  </div>
+                )}
+
+                {/* Bank Name for GBP and DKK */}
+                {(accountCurrency === "GBP" || accountCurrency === "DKK") && (
+                  <div className="mb-4">
+                    <FieldLabel required>Bank Name</FieldLabel>
+                    <input
+                      type="text"
+                      className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                      placeholder="Enter Bank Name"
+                      value={account.bankName || ""}
+                      onChange={(e) =>
+                        handleBankAccountChange(index, "bankName", e.target.value)
+                      }
+                      required
+                    />
+                  </div>
+                )}
+
+                {/* SWIFT Code for GBP */}
+                {accountCurrency === "GBP" && (
+                  <div className="mb-4">
+                    <FieldLabel required info="Bank Identifier Code">
+                      SWIFT/BIC Code
+                    </FieldLabel>
+                    <input
+                      type="text"
+                      className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                      placeholder="Enter SWIFT/BIC code"
+                      value={account.swift || ""}
+                      onChange={(e) =>
+                        handleBankAccountChange(index, "swift", e.target.value)
+                      }
+                    // required={true}
+                    />
+                  </div>
+                )}
+
+                {/* Bank Code for DKK */}
+                {accountCurrency === "DKK" && (
+                  <div className="mb-4">
+                    <FieldLabel required>Bank Code</FieldLabel>
+                    <input
+                      type="text"
+                      className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 bg-white"
+                      placeholder="Enter Bank Code"
+                      value={account.bankCode || ""}
+                      onChange={(e) =>
+                        handleBankAccountChange(index, "bankCode", e.target.value)
+                      }
+                      required
+                    />
                   </div>
                 )}
 
@@ -4625,7 +4753,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
 
                   {/* Country */}
                   <div>
-                    <FieldLabel >
+                    <FieldLabel required>
                       Country
                       {usingExistingBeneficiary && (
                         <span className="ml-2 text-xs text-gray-500">
@@ -4761,7 +4889,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
                         ? "bg-gray-100 cursor-not-allowed"
                         : "bg-white"
                         }`}
-                      placeholder="Enter state or province"
+                      placeholder="Enter state or province (Optional)"
                       disabled={usingExistingBeneficiary}
                       readOnly={usingExistingBeneficiary}
                     />
@@ -4814,7 +4942,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
                         ? "bg-gray-100 cursor-not-allowed"
                         : "bg-white"
                         }`}
-                      placeholder="Enter building number (optional)"
+                      placeholder="Enter building number (Optional)"
                       disabled={usingExistingBeneficiary}
                       readOnly={usingExistingBeneficiary}
                     />
@@ -4840,7 +4968,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
                         ? "bg-gray-100 cursor-not-allowed"
                         : "bg-white"
                         }`}
-                      placeholder="Enter postal code"
+                      placeholder="Enter postal code (Optional)"
                       disabled={usingExistingBeneficiary}
                       readOnly={usingExistingBeneficiary}
                     />
@@ -4925,7 +5053,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
                         <input
                           type="text"
                           className={`w-full px-4 py-3 text-sm text-gray-900 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 hover:border-gray-400 ${usingExistingBeneficiary ? "bg-gray-100" : "bg-white"}`}
-                          placeholder={formik.values.beneftype === "institution" ? "Enter Company Registration Number" : "Enter ID Number"}
+                          placeholder={formik.values.beneftype === "institution" ? "Enter Company Registration Number" : "Enter ID Number (Optional)"}
                           value={formik.values.beneficiary_id_number}
                           onChange={formik.handleChange}
                           name="beneficiary_id_number"

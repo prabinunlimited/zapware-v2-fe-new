@@ -126,7 +126,12 @@ export const submitIndividualSignup = createAsyncThunk(
   "signup/submitIndividual",
   async (formData, { rejectWithValue }) => {
     try {
-      const response = await api.post("/customers/sign-up", formData);
+      const isFormData = formData instanceof FormData;
+      const response = await api.post("/customers/sign-up", formData, {
+        headers: isFormData
+          ? { "Content-Type": "multipart/form-data" }
+          : undefined,
+      });
       return response.data;
     } catch (error) {
       let errorMessage = "Registration failed. Please try again.";
@@ -246,7 +251,7 @@ export const sendPhoneVerificationCode = createAsyncThunk(
     try {
       const bearertoken = localStorage.getItem("bearertoken");
 
-      let finalPartnerId = partnerId ;
+      let finalPartnerId = partnerId;
 
       const payload = {
         country_code: countryCode,

@@ -584,6 +584,7 @@ export const submitTransaction = createAsyncThunk(
           formDataState.income_source?.value ||
           formDataState.income_source,
         occupation: transactionData.occupation || formDataState.occupation,
+        remarks: transactionData.remarks || formDataState.remarks,
         relation:
           transactionData.relation ||
           formDataState.relation?.value ||
@@ -798,13 +799,14 @@ const initialState = {
     receiveAmount: "",
     sendCurrency: null,
     receiveCurrency: null,
-    paymentMethod: "bank",
+    paymentMethod: "manual", // Changed from "bank" while Bank Transfer is disabled
     exchangeRate: 0,
     fee: 0,
     conversionId: null,
     purpose: null,
     income_source: null,
     occupation: "",
+    remarks: "",
     relation: "",
     payout_method: null,
     document: null,
@@ -1228,6 +1230,7 @@ export const selectConversionId = (state) => state.remittance.formData.conversio
 export const selectPurpose = (state) => state.remittance.formData.purpose;
 export const selectIncomeSource = (state) => state.remittance.formData.income_source;
 export const selectOccupation = (state) => state.remittance.formData.occupation;
+export const selectRemarks = (state) => state.remittance.formData.remarks;  
 export const selectRelation = (state) => state.remittance.formData.relation;
 export const selectPayoutMethod = (state) => state.remittance.formData.payout_method;
 export const selectDocument = (state) => state.remittance.formData.document;

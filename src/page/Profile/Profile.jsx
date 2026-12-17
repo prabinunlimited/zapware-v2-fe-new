@@ -58,6 +58,20 @@ import {
   selectIdDocumentTypesLoading,
 } from "../../features/Auth/slices/signupSlice"
 
+import {
+  fetchIscoCodes,
+  fetchTaxIdTypes,
+  fetchDocumentUploadTags,
+  fetchIndustryTypeVerticals,
+  fetchIndustryTypesByVerticalAndBankAccounts,
+  selectIscoCodes,
+  selectTaxIdTypes,
+  selectDocumentUploadTags,
+  selectIndustryTypeVerticals,
+  selectFilteredIndustryTypes,
+  selectIndustryTypesByVerticalLoading,
+} from "../../features/Auth/slices/institutionRegistrationSlice";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 const defaultProfileData = {
@@ -94,6 +108,19 @@ const defaultProfileData = {
   id_issuing_country_id: "",
   id_expiry_date: "",
   id_issue_date: "",
+  isco_code_id: "",
+  source_of_income_id: "",
+  employment_status_id: "",
+  employer_name: "",
+  document_issue_state: "",
+  id_document_tag_id: "",
+  id_document_description: "",
+  house_number: "",
+  tax_id_type_id: "",
+  tax_id: "",
+  industry_type_vertical_id: "",
+  industry_type_id: "",
+  designation: "",
 };
 
 // Expired ID & Missing Document Modal
@@ -336,6 +363,15 @@ const Profile = () => {
   const idDocumentTypes = useSelector(selectIdDocumentTypes) || [];
   const idDocumentTypesLoading = useSelector(selectIdDocumentTypesLoading);
 
+  const iscoCodes = useSelector(selectIscoCodes) || [];
+  const taxIdTypes = useSelector(selectTaxIdTypes) || [];
+  const documentUploadTags = useSelector(selectDocumentUploadTags) || [];
+  const industryTypeVerticals = useSelector(selectIndustryTypeVerticals) || [];
+  const industryTypesFiltered = useSelector(selectFilteredIndustryTypes) || [];
+  const industryTypesLoading = useSelector(selectIndustryTypesByVerticalLoading);
+  const [employmentStatuses, setEmploymentStatuses] = useState([]);
+  const [incomeSources, setIncomeSources] = useState([]);
+
   const [selectedSendingCountries, setSelectedSendingCountries] = useState([]);
   const [selectedReceivingCountries, setSelectedReceivingCountries] = useState([]);
 
@@ -416,8 +452,16 @@ const Profile = () => {
   const [documentTypes, setDocumentTypes] = useState([]);
   const [showDocumentDropdown, setShowDocumentDropdown] = useState(false);
   const [selectedDocumentType, setSelectedDocumentType] = useState(null);
+  const [selectedDocumentTag, setSelectedDocumentTag] = useState(null);
+  const [documentDescription, setDocumentDescription] = useState("");
   const [documentUploadLoading, setDocumentUploadLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [updatingDocument, setUpdatingDocument] = useState(null);
+  const [updateDocTypeId, setUpdateDocTypeId] = useState("");
+  const [updateDocTag, setUpdateDocTag] = useState(null);
+  const [updateDocDescription, setUpdateDocDescription] = useState("");
+  const [updateDocFile, setUpdateDocFile] = useState(null);
+  const [updateDocLoading, setUpdateDocLoading] = useState(false);
 
   const [newIdDocumentNumber, setNewIdDocumentNumber] = useState("");
   const [newIdDocumentTypeId, setNewIdDocumentTypeId] = useState("");
@@ -835,7 +879,14 @@ const Profile = () => {
               headers: { Authorization: `Bearer ${authtoken}` },
             });
             setUploadedDocuments(response.data);
+            if (documentTypes.length === 0) {
+              fetchDocumentTypes();
+            }
+            if (documentUploadTags.length === 0) {
+              dispatch(fetchDocumentUploadTags());
+            }
             break;
+
           default:
             break;
         }
@@ -880,6 +931,19 @@ const Profile = () => {
         id_issuing_country_id: profileData.id_document_type_country_id || "",
         id_expiry_date: profileData.id_document_expiry_date || "",
         id_issue_date: profileData.id_document_issue_date || "",
+        isco_code_id: profileData.isco_code_id || "",
+        source_of_income_id: profileData.source_of_income_id || "",
+        employment_status_id: profileData.employment_status_id || "",
+        employer_name: profileData.employer_name || "",
+        document_issue_state: profileData.document_issue_state || "",
+        id_document_tag_id: profileData.id_document_tag_id || "",
+        id_document_description: profileData.id_document_description || "",
+        house_number: profileData.house_number || "",
+        tax_id_type_id: profileData.tax_id_type_id || "",
+        tax_id: profileData.tax_id || "",
+        industry_type_vertical_id: profileData.industry_type_vertical_id || "",
+        industry_type_id: profileData.industry_type || "",
+        designation: profileData.designation || "",
       });
     }
   }, [profileData]);
@@ -944,6 +1008,38 @@ const Profile = () => {
       dispatch(fetchIdDocumentTypes());
     }
   }, [isIndividualAccount, idDocumentTypes.length, dispatch]);
+
+  // Fetch extra KYC dropdown data (individual accounts only)
+  useEffect(() => {
+    if (!isIndividualAccount || !bearertoken) return;
+    dispatch(fetchIscoCodes());
+    dispatch(fetchTaxIdTypes());
+    dispatch(fetchDocumentUploadTags());
+    dispatch(fetchIndustryTypeVerticals());
+
+    const toArray = (d) =>
+      Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
+    const headers = { Authorization: `Bearer ${bearertoken}` };
+    axios
+      .get(`${API_URL}/employment-status`, { headers })
+      .then((r) => setEmploymentStatuses(toArray(r.data)))
+      .catch(() => setEmploymentStatuses([]));
+    axios
+      .get(`${API_URL}/fetch-income`, { headers })
+      .then((r) => setIncomeSources(toArray(r.data)))
+      .catch(() => setIncomeSources([]));
+  }, [isIndividualAccount, bearertoken, dispatch]);
+
+  // Industry types depend on selected vertical
+  useEffect(() => {
+    if (!isIndividualAccount || !isEditing) return;
+    dispatch(
+      fetchIndustryTypesByVerticalAndBankAccounts({
+        industry_type_vertical_id: editableData.industry_type_vertical_id || null,
+        bank_account_types: null,
+      })
+    );
+  }, [isIndividualAccount, isEditing, editableData.industry_type_vertical_id, dispatch]);
 
   // Sync selected occupation once data + profile are both loaded
   useEffect(() => {
@@ -1098,6 +1194,19 @@ const Profile = () => {
         id_issuing_country_id: profileData?.id_document_type_country_id || "",
         id_expiry_date: profileData?.id_document_expiry_date || "",
         id_issue_date: profileData.id_document_issue_date || "",
+        isco_code_id: profileData?.isco_code_id || "",
+        source_of_income_id: profileData?.source_of_income_id || "",
+        employment_status_id: profileData?.employment_status_id || "",
+        employer_name: profileData?.employer_name || "",
+        document_issue_state: profileData?.document_issue_state || "",
+        id_document_tag_id: profileData?.id_document_tag_id || "",
+        id_document_description: profileData?.id_document_description || "",
+        house_number: profileData?.house_number || "",
+        tax_id_type_id: profileData?.tax_id_type_id || "",
+        tax_id: profileData?.tax_id || "",
+        industry_type_vertical_id: profileData?.industry_type_vertical_id || "",
+        industry_type_id: profileData?.industry_type || "",
+        designation: profileData?.designation || "",
       });
       if (profileData?.occupation_id) {
         const occ = occupations.find((o) => o.id === profileData.occupation_id);
@@ -1781,6 +1890,14 @@ const Profile = () => {
     }
   };
 
+  const closeDocumentDropdown = () => {
+    setShowDocumentDropdown(false);
+    setSelectedDocumentType(null);
+    setSelectedDocumentTag(null);
+    setDocumentDescription("");
+    setSelectedFile(null);
+  };
+
   // Handle document upload
   const handleDocumentUpload = async () => {
     // Validate selections
@@ -1820,6 +1937,10 @@ const Profile = () => {
       formData.append('customerUuid', customerUuid);
       formData.append('documentTypeId', selectedDocumentType.id);
       formData.append('document', selectedFile);
+      formData.append("tag_id", selectedDocumentTag?.value || "");
+      formData.append("description", documentDescription.trim());
+      formData.append("created_user_type", "customer");
+      formData.append("created_by", customerUuid);
 
       console.log("📄 Uploading document:", {
         customerUuid,
@@ -1827,7 +1948,9 @@ const Profile = () => {
         documentTypeName: selectedDocumentType.name || selectedDocumentType.document_type,
         fileName: selectedFile.name,
         fileSize: selectedFile.size,
-        fileType: selectedFile.type
+        fileType: selectedFile.type,
+        created_user_type: "customer",
+        created_by: customerUuid,
       });
 
       // Make API call
@@ -1862,9 +1985,7 @@ const Profile = () => {
         setIsModalOpen(true);
 
         // Reset form
-        setShowDocumentDropdown(false);
-        setSelectedDocumentType(null);
-        setSelectedFile(null);
+        closeDocumentDropdown();
       } else {
         throw new Error(response.data.message || "Failed to upload document");
       }
@@ -1881,6 +2002,91 @@ const Profile = () => {
       setDocumentUploadLoading(false);
     }
   };
+
+  const handleOpenUpdateDocument = (doc) => {
+    if (documentTypes.length === 0) {
+      fetchDocumentTypes();
+    }
+    if (documentUploadTags.length === 0) {
+      dispatch(fetchDocumentUploadTags());
+    }
+
+    setUpdatingDocument(doc);
+    setUpdateDocTypeId(doc.documenttypeid ? String(doc.documenttypeid) : "");
+    const matchedTag =
+      toOpts(documentUploadTags).find(
+        (opt) => String(opt.value) === String(doc.tag_id)
+      ) || null;
+    setUpdateDocTag(matchedTag);
+    setUpdateDocDescription(doc.description || "");
+    setUpdateDocFile(null);
+  };
+
+  const handleUpdateDocumentSubmit = async () => {
+    if (!updatingDocument) return;
+
+    setUpdateDocLoading(true);
+    try {
+      const customerUuid = getCustomerUuid();
+      if (!customerUuid) {
+        throw new Error("Customer UUID not found. Please logout and login again.");
+      }
+
+      const formData = new FormData();
+      formData.append("customerUuid", customerUuid);
+      formData.append("documentTypeId", updateDocTypeId || updatingDocument.documenttypeid || "");
+      if (updateDocFile) {
+        formData.append("document", updateDocFile);
+      }
+      formData.append("tag_id", updateDocTag?.value || "");
+      formData.append("description", updateDocDescription.trim());
+      formData.append("doc_uuid", updatingDocument.uuid);
+      formData.append("updated_user_type", "customer");
+      formData.append("updated_by", customerUuid);
+
+      const response = await axios.post(
+        `${API_URL}/customers/update-document`,
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${authtoken}`,
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      if (response.data.status === "success") {
+        const refreshResponse = await axios.get(
+          `${API_URL}/customers/uploaded-documents/${customerUuid}`,
+          { headers: { Authorization: `Bearer ${authtoken}` } }
+        );
+        setUploadedDocuments(refreshResponse.data);
+
+        setModalData({
+          isOpen: true,
+          title: "Success",
+          message: "Document updated successfully!",
+          type: "success",
+        });
+        setIsModalOpen(true);
+        setUpdatingDocument(null);
+      } else {
+        throw new Error(response.data.message || "Failed to update document");
+      }
+    } catch (err) {
+      console.error("❌ Failed to update document:", err);
+      setModalData({
+        isOpen: true,
+        title: "Update Failed",
+        message: err.response?.data?.message || err.message || "Failed to update document. Please try again.",
+        type: "error",
+      });
+      setIsModalOpen(true);
+    } finally {
+      setUpdateDocLoading(false);
+    }
+  };
+
 
   const handleNewIdFileChange = (event) => {
     const file = event.target.files[0];
@@ -2291,6 +2497,19 @@ const Profile = () => {
             : null,
           id_issue_date: editableData.id_issue_date,
           id_expiry_date: editableData.id_expiry_date,
+          isco_code_id: editableData.isco_code_id || null,
+          source_of_income_id: editableData.source_of_income_id || null,
+          employment_status_id: editableData.employment_status_id || null,
+          employer_name: editableData.employer_name,
+          id_issuing_state: editableData.document_issue_state,
+          id_document_tag_id: editableData.id_document_tag_id || null,
+          id_document_description: editableData.id_document_description,
+          house_number: editableData.house_number,
+          tax_id_type_id: editableData.tax_id_type_id || null,
+          tax_id: editableData.tax_id,
+          industry_type_vertical_id: editableData.industry_type_vertical_id || null,
+          industry_type_id: editableData.industry_type_id || null,
+          designation: editableData.designation,
           updated_user_type: "customer",
           updated_user_id: authCustomerId ? parseInt(authCustomerId, 10) : null,
         };
@@ -2559,6 +2778,68 @@ const Profile = () => {
   // Use profile data from Redux with fallbacks
   const displayProfileData = profileData || defaultProfileData;
 
+  const optLabel = (o) =>
+    o.code && (o.name || o.title || o.description)
+      ? `${o.code} - ${o.name || o.title || o.description}`
+      : o.name || o.label || o.title || o.description || o.code || String(o.id);
+  const toOpts = (arr) => (arr || []).map((o) => ({ value: o.id, label: optLabel(o) }));
+
+  const handleSelectField = (name) => (opt) => {
+    setEditableData((prev) => ({
+      ...prev,
+      [name]: opt?.value || "",
+      ...(name === "industry_type_vertical_id" ? { industry_type_id: "" } : {}),
+    }));
+  };
+
+  const renderTextField = (label, name, placeholder = "") => (
+    <div>
+      <label className="block text-xs text-gray-500 mb-1">{label}</label>
+      {isEditing ? (
+        <input
+          name={name}
+          value={editableData[name] || ""}
+          onChange={handleInputChange}
+          placeholder={placeholder || label}
+          className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+      ) : (
+        <span className="text-sm font-medium text-gray-800 block py-2">
+          {displayProfileData[name] || "N/A"}
+        </span>
+      )}
+    </div>
+  );
+
+  const renderSelectField = (label, name, options, displayKey, isLoading = false) => {
+    const current =
+      options.find((o) => String(o.value) === String(editableData[name])) || null;
+    return (
+      <div>
+        <label className="block text-xs text-gray-500 mb-1">{label}</label>
+        {isEditing ? (
+          <Select
+            options={options}
+            value={current}
+            onChange={handleSelectField(name)}
+            placeholder={`Select ${label.toLowerCase()}`}
+            isSearchable
+            isClearable
+            isLoading={isLoading}
+            isDisabled={isLoading}
+            loadingMessage={() => "Loading..."}
+            classNamePrefix="react-select"
+          />
+        ) : (
+          <span className="text-sm font-medium text-gray-800 block py-2">
+            {displayProfileData[displayKey] || "N/A"}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+
   const renderTabContent = () => {
     // If no tabs are available (individual account), show appropriate message
     if (availableTabs.length === 0) {
@@ -2615,168 +2896,228 @@ const Profile = () => {
               </div>
             </div>
 
-            {businessInfo && businessInfo.data ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {[
-                  {
-                    title: "Basic Information",
-                    items: [
-                      {
-                        label: "Institution Name",
-                        value: businessInfo.data.institution_name,
-                      },
-                      {
-                        label: "Registration Number",
-                        value: businessInfo.data.registration_number,
-                      },
-                      {
-                        label: "Date of Incorporation",
-                        value: businessInfo.data.date_incorporation,
-                      },
-                      {
-                        label: "Industry Type",
-                        value: businessInfo.data.industry_type_name,
-                      },
-                      {
-                        label: "Account Created",
-                        value: businessInfo.data.account_created_date,
-                      },
-                    ],
-                  },
-                  {
-                    title: "Address Information",
-                    items: [
-                      {
-                        label: "Street 1",
-                        value: businessInfo.data.registered_address_street_1,
-                      },
-                      {
-                        label: "Street 2",
-                        value: businessInfo.data.registered_address_street_2,
-                      },
-                      {
-                        label: "City",
-                        value: businessInfo.data.registered_address_street_city,
-                      },
-                      {
-                        label: "State",
-                        value:
-                          businessInfo.data.registered_address_street_state,
-                      },
-                      {
-                        label: "ZIP",
-                        value: businessInfo.data.registered_address_street_zip,
-                      },
-                      {
-                        label: "Country",
-                        value:
-                          businessInfo.data
-                            .registered_address_street_country_name,
-                      },
-                    ],
-                  },
-                  {
-                    title: "Contact Information",
-                    items: [
-                      {
-                        label: "Phone",
-                        value: businessInfo.data.company_phone_number
-                          ? `${businessInfo.data.companyphone_countrycode || ""
-                          } ${businessInfo.data.company_phone_number}`
-                          : null,
-                      },
-                      { label: "EIN", value: businessInfo.data.ein },
-                      {
-                        label: "Business Email",
-                        value: businessInfo.data.business_email,
-                      },
-                      {
-                        label: "Website",
-                        value: businessInfo.data.business_webiste,
-                      },
-                      {
-                        label: "Business Type",
-                        value: businessInfo.data.business_type,
-                      },
-                    ],
-                  },
-                  {
-                    title: "Additional Information",
-                    items: [
-                      {
-                        label: "Referral Code",
-                        value: businessInfo.data.referral_code,
-                      },
-                      {
-                        label: "Agent Code",
-                        value: businessInfo.data.agent_code,
-                      },
-                      {
-                        label: "Status",
-                        value: businessInfo.data.active_status
-                          ? "Active"
-                          : "Inactive",
-                        status: businessInfo.data.active_status
-                          ? "success"
-                          : "inactive",
-                      },
-                      {
-                        label: "NAICS Code",
-                        value: businessInfo.data.naice_code,
-                      },
-                      {
-                        label: "Remit Status",
-                        value: businessInfo.data.is_remit
-                          ? "Enabled"
-                          : "Disabled",
-                        status: businessInfo.data.is_remit
-                          ? "success"
-                          : "inactive",
-                      },
-                    ],
-                  },
-                ].map((section, sectionIndex) => (
-                  <motion.div
-                    key={sectionIndex}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: sectionIndex * 0.1 }}
-                    className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
-                  >
-                    <h4 className="text-lg font-semibold text-[#005481] mb-4 pb-2 border-b border-gray-200 flex items-center">
-                      <span className="flex-1">{section.title}</span>
-                      <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                    </h4>
-                    <div className="space-y-3">
-                      {section.items.map((item, itemIndex) => (
-                        <div
-                          key={itemIndex}
-                          className="flex justify-between items-start"
-                        >
-                          <span className="text-sm font-medium text-gray-600 min-w-[120px]">
-                            {item.label}:
-                          </span>
-                          {item.status ? (
-                            <span
-                              className={`text-sm px-2 py-1 rounded-full ${item.status === "success"
-                                ? "bg-green-100 text-green-800"
-                                : "bg-gray-100 text-gray-800"
-                                }`}
-                            >
-                              {item.value || "N/A"}
+            {businessInfo && businessInfo.data ? (() => {
+              const d = businessInfo.data;
+              const formatList = (arr) =>
+                Array.isArray(arr) && arr.length > 0
+                  ? arr.map((item) => (typeof item === "object" ? item.name : item)).filter(Boolean).join(", ")
+                  : null;
+
+              const sections = [
+                {
+                  title: "Basic Information",
+                  items: [
+                    { label: "Institution Name", value: d.institution_name },
+                    { label: "Account Type", value: d.institution_account_type_name, capitalize: true },
+                    { label: "Institution Type", value: d.institution_type_name },
+                    { label: "Business Type", value: d.business_type },
+                    { label: "Registration Number", value: d.registration_number },
+                    { label: "Date of Incorporation", value: d.date_incorporation },
+                    { label: "Industry Vertical", value: d.industry_type_vertical_name },
+                    { label: "Industry Type", value: d.industry_type_name },
+                    { label: "Business Size", value: d.business_size, capitalize: true },
+                    { label: "Employees Number", value: d.employees_number },
+                    { label: "Purpose of Account", value: d.purpose_of_account },
+                    { label: "Account Created", value: d.account_created_date },
+                  ],
+                },
+                {
+                  title: "Tax, Compliance & Contact",
+                  items: [
+                    {
+                      label: "Tax ID Type",
+                      value: d.tax_id_type_name || d.tax_id_type_other,
+                    },
+                    ...(d.tax_id_type_name && d.tax_id_type_other
+                      ? [{ label: "Other Tax ID Type", value: d.tax_id_type_other }]
+                      : []),
+                    { label: "Tax ID", value: d.tax_id },
+                    { label: "EIN", value: d.ein },
+                    { label: "NAICS Code", value: d.naice_code },
+                    {
+                      label: "Website / Social",
+                      value: d.business_website_social_media || d.business_webiste,
+                    },
+                    { label: "Business Email", value: d.business_email },
+                    {
+                      label: "Phone",
+                      value: d.company_phone_number
+                        ? `${d.companyphone_countrycode || ""} ${d.company_phone_number}`.trim()
+                        : null,
+                    },
+                    {
+                      label: "Trading Names",
+                      value:
+                        d.no_of_trading_names > 0 && Array.isArray(d.trading_names_list)
+                          ? d.trading_names_list.join(", ")
+                          : "None (0)",
+                    },
+                    {
+                      label: "High Risk Countries",
+                      value:
+                        d.high_risk_countries === 1
+                          ? formatList(d.high_risk_countries_lists) || "Yes"
+                          : "No",
+                    },
+                  ],
+                },
+                {
+                  title: "Registered Address",
+                  items: [
+                    { label: "Country", value: d.registered_address_street_country_name },
+                    { label: "Street 1", value: d.registered_address_street_1 },
+                    { label: "Street 2", value: d.registered_address_street_2 },
+                    { label: "Suburb", value: d.registered_business_address_suburb },
+                    { label: "City", value: d.registered_address_street_city },
+                    { label: "State", value: d.registered_address_street_state },
+                    { label: "ZIP / Postal Code", value: d.registered_address_street_zip },
+                  ],
+                },
+                {
+                  title: "Principal Business Address",
+                  items: [
+                    { label: "Country", value: d.principal_business_address_country_name },
+                    { label: "Region", value: d.principal_business_address_region_name },
+                    { label: "Apartment / Unit No.", value: d.principal_business_address_apartment_unit_no },
+                    { label: "Street 1", value: d.principal_business_street },
+                    { label: "Street 2", value: d.principal_business_street_2 },
+                    { label: "Suburb", value: d.principal_business_address_suburb },
+                    { label: "City", value: d.principal_business_address_city },
+                    { label: "State", value: d.principal_business_address_state },
+                    { label: "Postal Code", value: d.principal_business_address_postal_code },
+                  ],
+                },
+                {
+                  title: "Business Model & Activity",
+                  items: [
+                    { label: "Business Model Overview", value: d.business_model_overview },
+                    { label: "Payment Activities", value: d.conducting_payment_activities },
+                    { label: "Reason for Payments", value: d.reason_for_payments },
+                    { label: "Services Required", value: d.product_services_required, capitalize: true },
+                    {
+                      label: "Annual Equivalent Amount",
+                      value: d.annual_equivalent_amount
+                        ? `${d.annual_equivalent_amount_currency || ""} ${d.annual_equivalent_amount}`.trim()
+                        : null,
+                    },
+                  ],
+                },
+                {
+                  title: "Payments & Counterparties",
+                  items: [
+                    {
+                      label: "Beneficiary Types",
+                      value:
+                        d.beneficiary_types === "Other" && d.beneficiary_types_other
+                          ? `${d.beneficiary_types} (${d.beneficiary_types_other})`
+                          : d.beneficiary_types,
+                    },
+                    { label: "Beneficiary Top 5 Industries", value: d.beneficiary_industries_top_5 },
+                    { label: "Payments Out Frequency", value: d.expected_frequency_payments_out, capitalize: true },
+                    {
+                      label: "Avg Payments Out",
+                      value: d.expected_avg_payments_out_amount != null
+                        ? `${d.expected_avg_payments_out_currency || ""} ${d.expected_avg_payments_out_amount}`.trim()
+                        : null,
+                    },
+                    {
+                      label: "Sender Types",
+                      value:
+                        d.sender_types === "Other" && d.sender_types_other
+                          ? `${d.sender_types} (${d.sender_types_other})`
+                          : d.sender_types,
+                    },
+                    { label: "Sender Top 5 Industries", value: d.sender_industries_top_5 },
+                    { label: "Payments In Frequency", value: d.expected_frequency_payments_in, capitalize: true },
+                    {
+                      label: "Avg Payments In",
+                      value: d.expected_avg_payments_in_amount != null
+                        ? `${d.expected_avg_payments_in_currency || ""} ${d.expected_avg_payments_in_amount}`.trim()
+                        : null,
+                    },
+                    {
+                      label: "Receiving Funds From",
+                      value: formatList(d.customer_receiving_funds_countries),
+                    },
+                    {
+                      label: "Sending Funds To",
+                      value: formatList(d.customer_sending_countries),
+                    },
+                  ],
+                },
+                {
+                  title: "Account Status & Codes",
+                  items: [
+                    { label: "Referral Code", value: d.referral_code },
+                    { label: "Agent Code", value: d.agent_code },
+                    {
+                      label: "Status",
+                      value: d.active_status ? "Active" : "Inactive",
+                      status: d.active_status ? "success" : "inactive",
+                    },
+                    {
+                      label: "Blocked Status",
+                      value: d.blocked_status ? "Blocked" : "Not Blocked",
+                      status: d.blocked_status ? "inactive" : "success",
+                    },
+                    {
+                      label: "Remit Status",
+                      value: d.is_remit ? "Enabled" : "Disabled",
+                      status: d.is_remit ? "success" : "inactive",
+                    },
+                  ],
+                },
+              ];
+
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {sections.map((section, sectionIndex) => (
+                    <motion.div
+                      key={sectionIndex}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: sectionIndex * 0.05 }}
+                      className={`bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow ${section.title === "Account Status & Codes" ? "lg:col-span-2" : ""
+                        }`}
+                    >
+                      <h4 className="text-lg font-semibold text-[#005481] mb-4 pb-2 border-b border-gray-200 flex items-center">
+                        <span className="flex-1">{section.title}</span>
+                        <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                      </h4>
+                      <div className="space-y-3">
+                        {section.items.map((item, itemIndex) => (
+                          <div
+                            key={itemIndex}
+                            className="flex justify-between items-start gap-2"
+                          >
+                            <span className="text-sm font-medium text-gray-600 min-w-[150px]">
+                              {item.label}:
                             </span>
-                          ) : (
-                            <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                              {item.value || "N/A"}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            ) : (
+                            {item.status ? (
+                              <span
+                                className={`text-sm px-2 py-0.5 rounded-full ${item.status === "success"
+                                  ? "bg-green-100 text-green-800"
+                                  : "bg-gray-100 text-gray-800"
+                                  }`}
+                              >
+                                {item.value || "N/A"}
+                              </span>
+                            ) : (
+                              <span
+                                className={`text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words ${item.capitalize ? "capitalize" : ""
+                                  }`}
+                              >
+                                {item.value || "N/A"}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              );
+            })() : (
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -3174,16 +3515,20 @@ const Profile = () => {
 
                     <div className="space-y-3">
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Full Name:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                          {owner.name || `${owner.first_name} ${owner.last_name}`.trim() || "N/A"}
+                          {owner.name ||
+                            `${owner.first_name || ""} ${owner.middle_name || ""} ${owner.last_name || ""}`
+                              .replace(/\s+/g, " ")
+                              .trim() ||
+                            "N/A"}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-start gap-2">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px] flex-shrink-0">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px] flex-shrink-0">
                           Email:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 min-w-0 break-words">
@@ -3192,16 +3537,18 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Phone:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                          {owner.mobile_number ? `${owner.mobile_number_country_code || ''} ${owner.mobile_number}` : "N/A"}
+                          {owner.mobile_number
+                            ? `${owner.mobile_number_country_code || ""} ${owner.mobile_number}`.trim()
+                            : "N/A"}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Date of Birth:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
@@ -3210,7 +3557,34 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Gender:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.gendername || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Nationality:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.nationality_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Resident Country:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.residentcountry_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Country:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
@@ -3219,7 +3593,178 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          State / Province:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.province || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          City:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.city || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Street Address 1:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                          {owner.street_address_1 || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.street_address_2 && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            Street Address 2:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                            {owner.street_address_2}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Apartment / Unit:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.apartment_unit || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ZIP / Postal Code:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.zip_code || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.ssn && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            SSN:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                            {formatSSN(owner.ssn)}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Tax ID Type:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 uppercase">
+                          {owner.tax_id_type_name || owner.tax_id_type_other || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.tax_id_type_name && owner.tax_id_type_other && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            Other Tax ID Type:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                            {owner.tax_id_type_other}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Tax ID:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.tax_id || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Document Type:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.id_document_type_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Document Number:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_id || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Issuing Country:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doccountry_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Issuing State:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_state || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document Tag:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.document_upload_tag_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document Description:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                          {owner.doc_description || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document File:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_file ? (
+                            <a
+                              href={owner.doc_file}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 hover:underline"
+                            >
+                              <FaEye className="w-3.5 h-3.5" />
+                              View Document
+                            </a>
+                          ) : (
+                            "N/A"
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Owner Type:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 capitalize">
@@ -3228,20 +3773,22 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           KYC Status:
                         </span>
-                        <span className={`text-sm font-medium px-2 py-1 rounded-full ${owner.kyc_status === 1
-                          ? "bg-green-100 text-green-800"
-                          : "bg-yellow-100 text-yellow-800"
-                          }`}>
+                        <span
+                          className={`text-sm font-medium px-2 py-1 rounded-full ${owner.kyc_status === 1
+                            ? "bg-green-100 text-green-800"
+                            : "bg-yellow-100 text-yellow-800"
+                            }`}
+                        >
                           {owner.kyc_status === 1 ? "Verified" : "Pending"}
                         </span>
                       </div>
 
                       {owner.needs_access_to_system === 1 && (
                         <div className="flex justify-between items-start">
-                          <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                             System Access:
                           </span>
                           <span className="text-sm font-medium text-blue-600 bg-blue-100 px-2 py-1 rounded-full">
@@ -3314,13 +3861,14 @@ const Profile = () => {
               <div className="relative w-full sm:w-auto">
                 <motion.button
                   onClick={() => {
-                    if (!showDocumentDropdown) {
-                      fetchDocumentTypes();
-                    }
-                    setShowDocumentDropdown(!showDocumentDropdown);
                     if (showDocumentDropdown) {
-                      setSelectedDocumentType(null);
-                      setSelectedFile(null);
+                      closeDocumentDropdown();
+                    } else {
+                      fetchDocumentTypes();
+                      if (documentUploadTags.length === 0) {
+                        dispatch(fetchDocumentUploadTags());
+                      }
+                      setShowDocumentDropdown(true);
                     }
                   }}
                   whileHover={{ scale: 1.02 }}
@@ -3346,11 +3894,7 @@ const Profile = () => {
                     {/* Backdrop for mobile */}
                     <div
                       className="fixed inset-0 bg-black bg-opacity-50 z-40 sm:hidden"
-                      onClick={() => {
-                        setShowDocumentDropdown(false);
-                        setSelectedDocumentType(null);
-                        setSelectedFile(null);
-                      }}
+                      onClick={closeDocumentDropdown}
                     ></div>
 
                     <motion.div
@@ -3364,11 +3908,7 @@ const Profile = () => {
 
                       {/* Close button for mobile */}
                       <button
-                        onClick={() => {
-                          setShowDocumentDropdown(false);
-                          setSelectedDocumentType(null);
-                          setSelectedFile(null);
-                        }}
+                        onClick={closeDocumentDropdown}
                         className="absolute top-3 right-3 p-1.5 hover:bg-gray-100 rounded-full transition-colors sm:hidden"
                       >
                         <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3415,6 +3955,36 @@ const Profile = () => {
                           )}
                         </div>
 
+                        {/* Document Tag Selection */}
+                        <div className="mb-4">
+                          <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                            Document Tag
+                          </label>
+                          <Select
+                            options={toOpts(documentUploadTags)}
+                            value={selectedDocumentTag}
+                            onChange={(option) => setSelectedDocumentTag(option)}
+                            placeholder="Select document tag"
+                            isSearchable
+                            isClearable
+                            classNamePrefix="react-select"
+                          />
+                        </div>
+
+                        {/* Document Description */}
+                        <div className="mb-4">
+                          <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                            Description
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={documentDescription}
+                            onChange={(e) => setDocumentDescription(e.target.value)}
+                            placeholder="Enter document description"
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
+                        </div>
+
                         {/* File Upload */}
                         <div className="mb-4">
                           <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
@@ -3459,11 +4029,7 @@ const Profile = () => {
                         {/* Action Buttons */}
                         <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 justify-end">
                           <button
-                            onClick={() => {
-                              setShowDocumentDropdown(false);
-                              setSelectedDocumentType(null);
-                              setSelectedFile(null);
-                            }}
+                            onClick={closeDocumentDropdown}
                             className="px-4 py-2.5 sm:py-2 text-sm text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors w-full sm:w-auto"
                           >
                             Cancel
@@ -3550,20 +4116,30 @@ const Profile = () => {
                             </span>
                           </div>
                         )}
-
-                        {doc.file_path && (
-                          <div className="pt-2">
+                        <div className="pt-2 flex items-center justify-between gap-3 border-t border-gray-100">
+                          {doc.file_path ? (
                             <a
                               href={doc.file_path}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center text-blue-600 hover:text-blue-800 text-xs sm:text-sm font-medium transition-colors"
                             >
-                              <FaFileAlt className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
-                              View Document
+                              <FaEye className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                              View
                             </a>
-                          </div>
-                        )}
+                          ) : (
+                            <span />
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenUpdateDocument(doc)}
+                            className="inline-flex items-center text-emerald-600 hover:text-emerald-800 text-xs sm:text-sm font-medium transition-colors"
+                          >
+                            <FaEdit className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                            Update
+                          </button>
+                        </div>
                       </div>
                     </motion.div>
                   ))}
@@ -4214,6 +4790,191 @@ const Profile = () => {
               ) : (
                 <p className="text-gray-500 text-sm">No document available.</p>
               )}
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Update Document Modal */}
+      {updatingDocument && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-xl shadow-xl max-w-md w-full p-6"
+          >
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-gray-800">
+                Update Document
+              </h3>
+              <button
+                onClick={() => setUpdatingDocument(null)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <FaTimesCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Document Type
+                </label>
+                <select
+                  value={updateDocTypeId}
+                  onChange={(e) => setUpdateDocTypeId(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                >
+                  <option value="">Select document type</option>
+                  {documentTypes.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Document Tag
+                </label>
+                <Select
+                  options={toOpts(documentUploadTags)}
+                  value={updateDocTag}
+                  onChange={(opt) => setUpdateDocTag(opt)}
+                  placeholder="Select document tag"
+                  isSearchable
+                  isClearable
+                  classNamePrefix="react-select"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={updateDocDescription}
+                  onChange={(e) => setUpdateDocDescription(e.target.value)}
+                  placeholder="Enter document description"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                  Document File
+                </label>
+
+                {updatingDocument.file_path && !updateDocFile ? (
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FaFileAlt className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                      <span className="text-xs sm:text-sm text-gray-700 truncate">
+                        {decodeURIComponent(
+                          updatingDocument.file_path.split("/").pop().replace(/^\d+_/, "")
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <a
+                        href={updatingDocument.file_path}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-medium text-blue-600 hover:text-blue-800 px-2 py-1 rounded hover:bg-blue-50 transition-colors"
+                      >
+                        View
+                      </a>
+                      <label
+                        htmlFor="update-doc-file-input"
+                        className="text-xs font-medium text-emerald-600 hover:text-emerald-800 px-2 py-1 rounded hover:bg-emerald-50 cursor-pointer transition-colors"
+                      >
+                        Replace
+                      </label>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FaCheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                      <span className="text-xs sm:text-sm text-gray-800 truncate">
+                        {updateDocFile ? updateDocFile.name : "Select a file"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <label
+                        htmlFor="update-doc-file-input"
+                        className="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                      >
+                        {updateDocFile ? "Change" : "Browse"}
+                      </label>
+                      {updatingDocument.file_path && (
+                        <button
+                          type="button"
+                          onClick={() => setUpdateDocFile(null)}
+                          className="text-xs font-medium text-gray-500 hover:text-gray-700"
+                        >
+                          Keep Current
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <input
+                  id="update-doc-file-input"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      if (file.size > 10 * 1024 * 1024) {
+                        setModalData({
+                          isOpen: true,
+                          title: "File Too Large",
+                          message: "Please upload a file smaller than 10MB.",
+                          type: "error",
+                        });
+                        setIsModalOpen(true);
+                        e.target.value = "";
+                        return;
+                      }
+                      setUpdateDocFile(file);
+                    }
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => setUpdatingDocument(null)}
+                className="px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleUpdateDocumentSubmit}
+                disabled={updateDocLoading}
+                className={`px-4 py-2 text-sm text-white rounded-lg transition-colors flex items-center gap-2 ${headerColorProps.className}`}
+                style={headerColorProps.style}
+              >
+                {updateDocLoading ? (
+                  <>
+                    <RingLoader size={16} color="#ffffff" />
+                    <span>Updating...</span>
+                  </>
+                ) : (
+                  "Update"
+                )}
+              </button>
             </div>
           </motion.div>
         </div>
@@ -5040,6 +5801,23 @@ const Profile = () => {
                           </button>
                         </div>
                       )}
+                    </>
+                  )}
+
+                  {isIndividualAccount && (
+                    <>
+                      {renderSelectField("ISCO Code", "isco_code_id", toOpts(iscoCodes), "isco_code_name")}
+                      {renderSelectField("Source of Income", "source_of_income_id", toOpts(incomeSources), "source_of_income_name")}
+                      {renderSelectField("Employment Status", "employment_status_id", toOpts(employmentStatuses), "employment_status_name")}
+                      {renderTextField("Employer Name", "employer_name")}
+                      {renderTextField("Designation", "designation")}
+                      {renderSelectField("Industry Type Vertical", "industry_type_vertical_id", toOpts(industryTypeVerticals), "industry_type_vertical_name")}
+                      {renderSelectField("Industry Type", "industry_type_id", toOpts(industryTypesFiltered), "industry_type_name", industryTypesLoading)}
+                      {renderTextField("House Number", "house_number")}
+                      {renderTextField("ID Issuing State", "document_issue_state")}
+                      {renderSelectField("Document Tag", "id_document_tag_id", toOpts(documentUploadTags), "document_upload_tag_name")}
+                      {renderTextField("Document Description", "id_document_description")}
+                      {renderSelectField("Tax ID Type", "tax_id_type_id", toOpts(taxIdTypes), "tax_id_type_name")}
                     </>
                   )}
 

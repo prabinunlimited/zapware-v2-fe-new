@@ -14,6 +14,8 @@ import SelectPackage from "../src/features/Auth/Registration/SelectPackage/Selec
 import OpenCurrencyAccount from "../src/features/Auth/SignUp/SelectCurrencyAccount/CurrencySelectAccount";
 import PhoneVerification from "../src/features/Auth/Verification/PhoneVerification";
 import KYCVerification from "../src/features/Auth/KYCVerification";
+import KYCSuccess from "../src/features/Auth/KYCSuccess";
+import KYCRejected from "../src/features/Auth/KYCRejected";
 import PlaidCallback from "../src/features/Auth/Registration/Plaid/PlaidCallback";
 import ForgotPassword from "../src/features/Auth/Password/ForgotPassword";
 import Home from "../src/page/Home/Homepage";
@@ -68,6 +70,9 @@ import ResponsiblePersonEdit from "../src/page/Profile/ResponsiblePersonEdit/Res
 import EditController from "../src/page/Profile/EditController/EditController";
 import EditOwner from "../src/page/Profile/EditOwner/EditOwner";
 import RequestToPay from "../src/page/RequestToPay/RequestToPay";
+import PayByLinkSuccess from "../src/page/Deposit/PayByLinkSuccess";
+import PayByLinkCancel from "../src/page/Deposit/PayByLinkCancel";
+import EditCustomerDetails from "../src/page/Profile/EditIndividual/EditCustomerDetails";
 
 const ProtectedLayout = () => {
   return (
@@ -97,7 +102,7 @@ const router = createBrowserRouter([
         element: <SelectPackage />,
       },
       {
-        path:"selectcountry",
+        path: "selectcountry",
         element: <SelectCountry />,
       },
       {
@@ -136,6 +141,22 @@ const router = createBrowserRouter([
         path: "rates",
         element: <HeroSection />,
       },
+      {
+        path: "pay-by-link-success",
+        element: <PayByLinkSuccess />,
+      },
+      {
+        path: "pay-by-link-cancel",
+        element: <PayByLinkCancel />,
+      },
+      {
+        path: "/kyc-success",
+        element: <KYCSuccess />,
+      },
+      {
+        path: "/kyc-rejected",
+        element: <KYCRejected />,
+      },
     ],
   },
 
@@ -164,6 +185,7 @@ const router = createBrowserRouter([
         path: "deposit/:customerId",
         element: <DepositPage />,
       },
+
       {
         path: "convert/:customerId",
         element: <Convert />,
@@ -192,13 +214,13 @@ const router = createBrowserRouter([
         path: "team/:customerId",
         element: <Team />,
       },
-      { 
-        path: "addteam/:customerId", 
+      {
+        path: "addteam/:customerId",
         element: <AddTeamMember />
       },
-      { 
-        path: "editmember/:customerId/:staffId", 
-        element: <AddTeamMember />  
+      {
+        path: "editmember/:customerId/:staffId",
+        element: <AddTeamMember />
       },
       {
         path: "homeremit/:customerId",
@@ -229,11 +251,11 @@ const router = createBrowserRouter([
           },
           {
             path: "benefsenders/:beneficiaryId",
-            element: <BeneficiarySenders/>,
+            element: <BeneficiarySenders />,
           },
           {
             path: "beneficiaryprofile/:beneficiaryId",
-            element: <BeneficiaryProfile/>,
+            element: <BeneficiaryProfile />,
           },
           {
             path: "addbenefbank/:beneficiaryId",
@@ -241,15 +263,15 @@ const router = createBrowserRouter([
           },
           {
             path: "beneficiary-all-transactions/:beneficiaryId",
-            element: <BenefAllTransactions/>,
+            element: <BenefAllTransactions />,
           },
           {
             path: "beneficiarysupport/:beneficiaryId",
-            element: <BenefSupport/>
+            element: <BenefSupport />
           },
           {
             path: "beneficiary-requestremit/:beneficiaryId",
-            element: <BenefRequestRemit/>
+            element: <BenefRequestRemit />
           },
         ],
       },
@@ -258,7 +280,7 @@ const router = createBrowserRouter([
         element: <Profile />,
       },
       {
-        path: "change-password/:customerId",  
+        path: "change-password/:customerId",
         element: <ChangePassword />,
       },
       {
@@ -271,18 +293,18 @@ const router = createBrowserRouter([
       },
       {
         path: "recurring-remit/:customerId",
-        element: <RecurringRemit/>,
+        element: <RecurringRemit />,
       },
       {
         path: "recurring-remit/:customerId/:recurringRemittanceId",
         element: <RecurringRemitDetail />,
       },
-       {
+      {
         path: "/bankletter/:accountId",
         element: <BankLetter />,
       },
       {
-        path: "customer-support/:customerId", 
+        path: "customer-support/:customerId",
         element: <CustomerSupport />,
       },
       {
@@ -318,6 +340,11 @@ const router = createBrowserRouter([
         element: <RequestToPay />,
       },
     ],
+  },
+
+  {
+    path: "/customers/edit/:customerUuid/:token",
+    element: <EditCustomerDetails />,
   },
 
   // Fallback route

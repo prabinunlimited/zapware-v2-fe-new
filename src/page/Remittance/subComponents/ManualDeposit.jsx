@@ -811,6 +811,20 @@ const ManualDeposit = ({
             </p>
           </div>
 
+          {/* Remarks Field - Mobile Responsive */}
+          <div>
+            <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1 sm:mb-2">
+              Remarks
+            </label>
+            <textarea
+              rows={3}
+              value={formData?.remarks || ""}
+              onChange={(e) => onFieldChange("remarks", e.target.value)}
+              placeholder="Enter remarks (optional)"
+              className="w-full px-3 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base resize-y"
+            />
+          </div>
+
           {/* Beneficiary Bank - Mobile Responsive */}
           <div>
             <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1 sm:mb-2">

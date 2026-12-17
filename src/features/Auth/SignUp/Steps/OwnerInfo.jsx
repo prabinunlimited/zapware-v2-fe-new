@@ -33,6 +33,8 @@ const OwnerItem = ({
   activeField,
   setActiveField,
   isFieldMandatory,
+  documentUploadTagOptions = [],
+  taxIdTypes = [],
 }) => {
   const formatOptionLabel = (option) => {
     const flagUrl = option.flag || option.flag_url || option.originalData?.flag_url;
@@ -189,7 +191,7 @@ const OwnerItem = ({
                 minHeight: "50px",
                 borderColor:
                   touched.owner_details?.[index]?.owner_role_id &&
-                  errors.owner_details?.[index]?.owner_role_id
+                    errors.owner_details?.[index]?.owner_role_id
                     ? "#ef4444"
                     : "#d1d5db",
                 borderRadius: "0.5rem",
@@ -472,18 +474,50 @@ const OwnerItem = ({
           placeholder="e.g., California / Bagmati"
         />
 
-        {/* Apartment / Unit */}
+        {/* City */}
         <FormField
-          id={`owner_details[${index}].apartment_unit`}
-          label="Apartment / Unit Number"
-          name={`owner_details[${index}].apartment_unit`}
-          value={owner.apartment_unit || ""}
+          id={`owner_details[${index}].owner_city`}
+          label="City"
+          name={`owner_details[${index}].owner_city`}
+          value={owner.owner_city || ""}
           onChange={handleChange}
           onBlur={handleBlur}
-          onFocus={() => setActiveField(`owner_details[${index}].apartment_unit`)}
-          touched={touched.owner_details?.[index]?.apartment_unit}
-          error={errors.owner_details?.[index]?.apartment_unit}
-          required={isMandatory("apartment_unit")}
+          onFocus={() => setActiveField(`owner_details[${index}].owner_city`)}
+          touched={touched.owner_details?.[index]?.owner_city}
+          error={errors.owner_details?.[index]?.owner_city}
+          required={isMandatory("owner_city")}
+          activeField={activeField}
+          placeholder="e.g., Los Angeles"
+        />
+
+        {/* Street Address 1 */}
+        <FormField
+          id={`owner_details[${index}].owner_street_address_1`}
+          label="Street Address 1"
+          name={`owner_details[${index}].owner_street_address_1`}
+          value={owner.owner_street_address_1 || ""}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          onFocus={() => setActiveField(`owner_details[${index}].owner_street_address_1`)}
+          touched={touched.owner_details?.[index]?.owner_street_address_1}
+          error={errors.owner_details?.[index]?.owner_street_address_1}
+          required={isMandatory("owner_street_address_1")}
+          activeField={activeField}
+          placeholder="e.g., 123 Main Street"
+        />
+
+        {/* Apartment / Unit */}
+        <FormField
+          id={`owner_details[${index}].owner_apartment_unit`}
+          label="Apartment / Unit Number"
+          name={`owner_details[${index}].owner_apartment_unit`}
+          value={owner.owner_apartment_unit || ""}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          onFocus={() => setActiveField(`owner_details[${index}].owner_apartment_unit`)}
+          touched={touched.owner_details?.[index]?.owner_apartment_unit}
+          error={errors.owner_details?.[index]?.owner_apartment_unit}
+          required={isMandatory("owner_apartment_unit")}
           activeField={activeField}
           placeholder="e.g., Apt 4B, Unit 12"
         />
@@ -522,7 +556,53 @@ const OwnerItem = ({
           />
         )}
 
-        {/* Document Details */}
+        {/* Tax & Document Details */}
+        <SelectField
+          id={`owner_details[${index}].owner_tax_id_type`}
+          label="Tax ID Type"
+          options={(taxIdTypes || []).map((t) => ({
+            value: t.id ?? t.code ?? t.name,
+            label: t.name || t.label || t.code,
+          }))}
+          onChange={(option) => {
+            const newOwners = [...values.owner_details];
+            newOwners[index] = {
+              ...newOwners[index],
+              owner_tax_id_type: option?.value || "",
+            };
+            setFieldValue("owner_details", newOwners);
+          }}
+          value={
+            (taxIdTypes || [])
+              .map((t) => ({
+                value: t.id ?? t.code ?? t.name,
+                label: t.name || t.label || t.code,
+              }))
+              .find(
+                (opt) =>
+                  String(opt.value) === String(owner.owner_tax_id_type)
+              ) || null
+          }
+          touched={touched.owner_details?.[index]?.owner_tax_id_type}
+          error={errors.owner_details?.[index]?.owner_tax_id_type}
+          required={isMandatory("owner_tax_id_type")}
+        />
+
+        <FormField
+          id={`owner_details[${index}].owner_tax_id`}
+          label="Tax ID"
+          name={`owner_details[${index}].owner_tax_id`}
+          value={owner.owner_tax_id || ""}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          onFocus={() => setActiveField(`owner_details[${index}].owner_tax_id`)}
+          touched={touched.owner_details?.[index]?.owner_tax_id}
+          error={errors.owner_details?.[index]?.owner_tax_id}
+          required={isMandatory("owner_tax_id")}
+          activeField={activeField}
+          placeholder="e.g., 256-69-894"
+        />
+
         <SelectField
           id={`owner_details[${index}].doc_country`}
           label="ID Issuing Country"
@@ -543,17 +623,131 @@ const OwnerItem = ({
         />
 
         <FormField
-          id={`owner_details[${index}].doc_id`}
-          label="Document ID"
-          name={`owner_details[${index}].doc_id`}
-          value={owner.doc_id || ""}
+          id={`owner_details[${index}].owner_doc_state`}
+          label="ID Issuing State"
+          name={`owner_details[${index}].owner_doc_state`}
+          value={owner.owner_doc_state || ""}
           onChange={handleChange}
           onBlur={handleBlur}
-          touched={touched.owner_details?.[index]?.doc_id}
-          error={errors.owner_details?.[index]?.doc_id}
-          required={isMandatory("doc_id")}
-          placeholder="Enter document number"
+          onFocus={() => setActiveField(`owner_details[${index}].owner_doc_state`)}
+          touched={touched.owner_details?.[index]?.owner_doc_state}
+          error={errors.owner_details?.[index]?.owner_doc_state}
+          required={isMandatory("owner_doc_state")}
+          activeField={activeField}
+          placeholder="e.g., California"
         />
+
+        <SelectField
+          id={`owner_details[${index}].owner_doc_type`}
+          label="Document Type"
+          options={idDocumentTypeOptions}
+          onChange={(option) => {
+            const newOwners = [...values.owner_details];
+            newOwners[index] = {
+              ...newOwners[index],
+              owner_doc_type: option?.value || "",
+            };
+            setFieldValue("owner_details", newOwners);
+          }}
+          value={
+            idDocumentTypeOptions.find(
+              (opt) => String(opt.value) === String(owner.owner_doc_type)
+            ) || null
+          }
+          touched={touched.owner_details?.[index]?.owner_doc_type}
+          error={errors.owner_details?.[index]?.owner_doc_type}
+          required={isMandatory("owner_doc_type")}
+        />
+
+        <FormField
+          id={`owner_details[${index}].owner_doc_id`}
+          label="Document ID"
+          name={`owner_details[${index}].owner_doc_id`}
+          value={owner.owner_doc_id || ""}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          onFocus={() => setActiveField(`owner_details[${index}].owner_doc_id`)}
+          touched={touched.owner_details?.[index]?.owner_doc_id}
+          error={errors.owner_details?.[index]?.owner_doc_id}
+          required={isMandatory("owner_doc_id")}
+          activeField={activeField}
+          placeholder="e.g., 125-356-9874"
+        />
+
+        <SelectField
+          id={`owner_details[${index}].owner_doc_tag_id`}
+          label="Document Tag"
+          options={documentUploadTagOptions}
+          onChange={(option) => {
+            const newOwners = [...values.owner_details];
+            newOwners[index] = {
+              ...newOwners[index],
+              owner_doc_tag_id: option?.value || "",
+            };
+            setFieldValue("owner_details", newOwners);
+          }}
+          value={
+            documentUploadTagOptions.find(
+              (opt) => String(opt.value) === String(owner.owner_doc_tag_id)
+            ) || null
+          }
+          touched={touched.owner_details?.[index]?.owner_doc_tag_id}
+          error={errors.owner_details?.[index]?.owner_doc_tag_id}
+          required={isMandatory("owner_doc_tag_id")}
+        />
+
+        <div className="md:col-span-2">
+          <FormField
+            id={`owner_details[${index}].owner_doc_description`}
+            label="Document Description"
+            name={`owner_details[${index}].owner_doc_description`}
+            value={owner.owner_doc_description || ""}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            onFocus={() =>
+              setActiveField(`owner_details[${index}].owner_doc_description`)
+            }
+            touched={touched.owner_details?.[index]?.owner_doc_description}
+            error={errors.owner_details?.[index]?.owner_doc_description}
+            required={isMandatory("owner_doc_description")}
+            activeField={activeField}
+            placeholder="Enter document description"
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Upload Document{" "}
+            {isMandatory("owner_doc_file") && (
+              <span className="text-red-500">*</span>
+            )}
+          </label>
+          <input
+            type="file"
+            accept=".jpg,.jpeg,.png,.pdf"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0] || null;
+              const newOwners = [...values.owner_details];
+              newOwners[index] = {
+                ...newOwners[index],
+                owner_doc_file: file,
+              };
+              setFieldValue("owner_details", newOwners);
+            }}
+            className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+          />
+          {owner.owner_doc_file && (
+            <p className="text-xs text-green-600 mt-1">
+              ✓ Document selected: {owner.owner_doc_file.name}
+            </p>
+          )}
+          {touched.owner_details?.[index]?.owner_doc_file &&
+            errors.owner_details?.[index]?.owner_doc_file && (
+              <div className="text-red-500 text-xs mt-1">
+                {errors.owner_details?.[index]?.owner_doc_file}
+              </div>
+            )}
+        </div>
 
         {selectedCurrency === "USD" && isUSOwner && isNamedAccount && (
           <div className="md:col-span-2">
@@ -609,6 +803,8 @@ const OwnerInfo = ({
   isNamedAccount,
   selectedCurrency,
   isFieldMandatory,
+  documentUploadTagOptions = [],
+  taxIdTypes = [],
 }) => {
   const handleOwnerIfChange = (index, value) => {
     const newOwners = [...values.owner_details];
@@ -630,10 +826,19 @@ const OwnerInfo = ({
         owner_nationality_id: values.nationality || "",
         owner_gender_id: values.gender || "",
         owner_state: values.state || "",
+        owner_city: values.city || "",
+        owner_street_address_1: values.street_address_1 || "",
         owner_zip_code: values.zip_code || "",
-        apartment_unit: values.controllerHouseNumber || values.registered_business_address_apartment_unit_no || "",
+        owner_apartment_unit: values.controllerHouseNumber || values.registered_business_address_apartment_unit_no || "",
         doc_country: values.doc_country || "",
-        doc_id: values.doc_id || "",
+        owner_doc_state: values.document_issue_state || "",
+        owner_doc_id: values.doc_id || "",
+        owner_doc_type: "",
+        owner_doc_tag_id: "",
+        owner_doc_description: "",
+        owner_doc_file: null,
+        owner_tax_id_type: "",
+        owner_tax_id: "",
         owner_role_id: "",
       };
     } else {
@@ -652,9 +857,12 @@ const OwnerInfo = ({
         owner_nationality_id: "",
         owner_gender_id: "",
         owner_state: "",
+        owner_city: "",
+        owner_street_address_1: "",
         owner_zip_code: "",
-        apartment_unit: "",
+        owner_apartment_unit: "",
         doc_country: "",
+        owner_doc_state: "",
         doc_id: "",
         owner_role_id: "",
       };
@@ -710,6 +918,8 @@ const OwnerInfo = ({
       owner_nationality_id: "",
       owner_gender_id: "",
       owner_state: "",
+      owner_city: "",
+      owner_street_address_1: "",
       owner_zip_code: "",
       apartment_unit: "",
       ownership_percentage: 0,
@@ -718,6 +928,14 @@ const OwnerInfo = ({
       doc_type: "",
       doc_id: "",
       doc_country: "",
+      owner_doc_state: "",
+      owner_doc_file: null,
+      owner_doc_tag_id: "",
+      owner_doc_description: "",
+      owner_doc_type: "",
+      owner_doc_id: "",
+      owner_tax_id_type: "",
+      owner_tax_id: "",
       owner_if: "",
     };
 
@@ -773,6 +991,8 @@ const OwnerInfo = ({
                     activeField={activeField}
                     setActiveField={setActiveField}
                     isFieldMandatory={isFieldMandatory}
+                    documentUploadTagOptions={documentUploadTagOptions}
+                    taxIdTypes={taxIdTypes}
                     onRemove={() => handleRemoveOwner(index)}
                     onOwnerIfChange={(val) => handleOwnerIfChange(index, val)}
                     onOwnershipChange={(val) => handleOwnershipPercentageChange(index, val)}
@@ -796,9 +1016,8 @@ const OwnerInfo = ({
                 <div className="flex justify-between items-center mb-2">
                   <span className="font-medium text-gray-700">Total Ownership:</span>
                   <span
-                    className={`text-lg font-bold ${
-                      Math.abs(currentTotalOwnership - 100) < 0.01 ? "text-green-600" : "text-red-600"
-                    }`}
+                    className={`text-lg font-bold ${Math.abs(currentTotalOwnership - 100) < 0.01 ? "text-green-600" : "text-red-600"
+                      }`}
                   >
                     {currentTotalOwnership.toFixed(2)}%
                   </span>
