@@ -73,6 +73,7 @@ import RequestToPay from "../src/page/RequestToPay/RequestToPay";
 import PayByLinkSuccess from "../src/page/Deposit/PayByLinkSuccess";
 import PayByLinkCancel from "../src/page/Deposit/PayByLinkCancel";
 import EditCustomerDetails from "../src/page/Profile/EditIndividual/EditCustomerDetails";
+import EditBusinessCustomerDetails from "../src/page/Profile/EditBusinessCustomerDetails/EditBusinessCustomerDetails";
 
 const ProtectedLayout = () => {
   return (
@@ -345,6 +346,11 @@ const router = createBrowserRouter([
   {
     path: "/customers/edit/:customerUuid/:token",
     element: <EditCustomerDetails />,
+  },
+
+  {
+    path: "/business_customer/edit/:customerUuid/:token",
+    element: <EditBusinessCustomerDetails />,
   },
 
   // Fallback route
