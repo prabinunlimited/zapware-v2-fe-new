@@ -409,12 +409,12 @@ const Login = () => {
             modalProps: {
               showCloseButton: true,
               onClose: () => {
-                const redirectCustomerId = customerId || authData?.customer_id;
-                if (redirectCustomerId && !isRedirecting) {
+                const redirectCustomerUuid = localStorage.getItem("customer_uuid");
+                if (redirectCustomerUuid && !isRedirecting) {
                   dispatch(setRedirecting(true));
                   sessionStorage.removeItem("temp_auth_data");
                   sessionStorage.removeItem("pending_kyc_auth");
-                  navigate(`/home/${redirectCustomerId}`);
+                  navigate(`/home/${redirectCustomerUuid}`);
                 } else {
                   navigate("/");
                 }
@@ -513,9 +513,12 @@ const Login = () => {
       processedData.isRemittanceOnlyCustomer === "Y" ||
       processedData.isRemittanceOnlyCustomer === true;
 
+    const customerUuid =
+      processedData.customerUuid || localStorage.getItem("customer_uuid");
+
     const redirectPath = shouldRedirectToHomeRemit
       ? `/homeremit/${processedData.customer_id}`
-      : `/home/${processedData.customer_id}`;
+      : `/home/${customerUuid}`;
 
     navigate(redirectPath, { replace: true });
   };

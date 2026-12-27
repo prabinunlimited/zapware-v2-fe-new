@@ -34,6 +34,9 @@ const ProtectedRoute = () => {
   const routeParams = useParams();
   const routeCustomerId = routeParams.customerId;
 
+  const routeCustomerUuid = routeParams.customerUuid;
+  const storedCustomerUuid = localStorage.getItem("customer_uuid");
+
   // State for mobile menu
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
@@ -51,9 +54,10 @@ const ProtectedRoute = () => {
 
   // Helper function to get the correct homepage path
   const getHomepagePath = (customerId) => {
+    const customerUuid = localStorage.getItem("customer_uuid");
     return shouldRedirectToRemittanceHome()
       ? `/homeremit/${customerId}`
-      : `/home/${customerId}`;
+      : `/home/${customerUuid}`;
   };
 
   // Handle window resize
@@ -148,7 +152,17 @@ const ProtectedRoute = () => {
   }
 
   // Validate route customerId matches stored customerId
-  if (routeCustomerId && routeCustomerId !== customerId?.toString()) {
+  if (routeCustomerUuid && routeCustomerUuid !== storedCustomerUuid) {
+    const redirectPath = getHomepagePath(customerId);
+    return <Navigate to={redirectPath} replace />;
+  }
+
+  // Add: Validate route customerUuid matches stored customer_uuid
+  if (
+    routeCustomerUuid &&
+    storedCustomerUuid &&
+    routeCustomerUuid !== storedCustomerUuid
+  ) {
     const redirectPath = getHomepagePath(customerId);
     return <Navigate to={redirectPath} replace />;
   }

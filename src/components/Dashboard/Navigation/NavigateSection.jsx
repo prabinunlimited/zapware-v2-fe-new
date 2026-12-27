@@ -428,7 +428,10 @@ function NavigateSectionContent({
       icon: <MdDashboard className="w-5 h-5" />,
       iconColor: "text-blue-600",
       bgColor: "bg-blue-50",
-      onClick: () => navigate(`/home/${customerId}`),
+      onClick: () => {
+        const customerUuid = localStorage.getItem("customer_uuid");
+        navigate(`/home/${customerUuid}`);
+      },
       visible: true,
       description: "View your dashboard",
     },

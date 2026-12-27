@@ -167,7 +167,7 @@ const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       {
-        path: "home/:customerId",
+        path: "home/:customerUuid",
         element: <Home />,
       },
       {
