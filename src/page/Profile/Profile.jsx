@@ -381,6 +381,11 @@ const Profile = () => {
   const [officeControllers, setOfficeControllers] = useState(null);
   const [uploadedDocuments, setUploadedDocuments] = useState([]);
   const [tabLoading, setTabLoading] = useState(false);
+  const [additionalDataLoading, setAdditionalDataLoading] = useState(true);
+  const [gendersNationalitiesLoading, setGendersNationalitiesLoading] = useState(true);
+  const [occupationsLoaded, setOccupationsLoaded] = useState(false);
+  const [extraKycLoaded, setExtraKycLoaded] = useState(false);
+  const [initialTabLoaded, setInitialTabLoaded] = useState(false);
 
   // Modal state for email/mobile change
   const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
@@ -692,7 +697,13 @@ const Profile = () => {
   // Fetch additional profile data that's not in Redux
   useEffect(() => {
     const fetchAdditionalProfileData = async () => {
-      if (!profileData || !customerId) return;
+      if (!profileData) return;
+      if (!customerId || !authtoken || !bearertoken) {
+        setAdditionalDataLoading(false);
+        return;
+      }
+
+      setAdditionalDataLoading(true);
 
       try {
         console.log("📸 Profile: Fetching additional profile data");
@@ -779,20 +790,22 @@ const Profile = () => {
       } finally {
         // ✅ Always hide loading
         setSaveLoading(false);
+        setAdditionalDataLoading(false);
       }
     };
 
-    if (profileData && customerId && authtoken && bearertoken) {
-      fetchAdditionalProfileData();
-    }
+    fetchAdditionalProfileData();
   }, [profileData, customerId, authtoken, bearertoken]);
-  // Fetch tab data when tab changes - ONLY for non-individual accounts
+
   // Fetch tab data when tab changes - ONLY for non-individual accounts
   useEffect(() => {
     const fetchTabData = async () => {
+      if (!profileData) return;
+
       // Don't fetch ANY tab data for individual accounts
       if (isIndividualAccount) {
         console.log("👤 Profile: Individual account, skipping tab data fetch");
+        setInitialTabLoaded(true);
         return;
       }
 
@@ -804,6 +817,7 @@ const Profile = () => {
           customerUuid: !!customerUuid,
           authtoken: !!authtoken
         });
+        setInitialTabLoaded(true);
         return;
       }
 
@@ -867,11 +881,12 @@ const Profile = () => {
         // Optionally set error state or show toast notification
       } finally {
         setTabLoading(false);
+        setInitialTabLoaded(true);
       }
     };
 
     fetchTabData();
-  }, [activeTab, authtoken, isIndividualAccount]); // Remove uuid from dependencies since we get it inside
+  }, [activeTab, authtoken, isIndividualAccount, profileData]);  // Remove uuid from dependencies since we get it inside
 
   // Initialize editableData when profileData changes
   useEffect(() => {
@@ -921,8 +936,12 @@ const Profile = () => {
   // Fetch genders and nationalities
   useEffect(() => {
     const fetchData = async () => {
-      if (!bearertoken) return;
+      if (!bearertoken) {
+        setGendersNationalitiesLoading(false);
+        return;
+      }
 
+      setGendersNationalitiesLoading(true);
       try {
         console.log("👥 Profile: Fetching genders and nationalities");
 
@@ -940,6 +959,8 @@ const Profile = () => {
         setNationalities(nationalitiesRes.data);
       } catch (err) {
         console.error("❌ Profile: Failed to fetch genders/nationalities", err);
+      } finally {
+        setGendersNationalitiesLoading(false);
       }
     };
 
@@ -949,7 +970,11 @@ const Profile = () => {
   // Fetch occupations (individual accounts only)
   useEffect(() => {
     const fetchOccupations = async () => {
-      if (!isIndividualAccount || !bearertoken) return;
+      if (!profileData) return;
+      if (!isIndividualAccount || !bearertoken) {
+        setOccupationsLoaded(true);
+        return;
+      }
       try {
         setOccupationsLoading(true);
         const response = await axios.get(`${API_URL}/customers/fetch-occupation`, {
@@ -967,10 +992,11 @@ const Profile = () => {
         setOccupations([]);
       } finally {
         setOccupationsLoading(false);
+        setOccupationsLoaded(true);
       }
     };
     fetchOccupations();
-  }, [isIndividualAccount, bearertoken]);
+  }, [profileData, isIndividualAccount, bearertoken]);
 
   // Fetch ID document types (individual accounts only)
   useEffect(() => {
@@ -981,24 +1007,39 @@ const Profile = () => {
 
   // Fetch extra KYC dropdown data (individual accounts only)
   useEffect(() => {
-    if (!isIndividualAccount || !bearertoken) return;
-    dispatch(fetchIscoCodes());
-    dispatch(fetchTaxIdTypes());
-    dispatch(fetchDocumentUploadTags());
-    dispatch(fetchIndustryTypeVerticals());
+    const fetchExtraKycData = async () => {
+      if (!profileData) return;
+      if (!isIndividualAccount || !bearertoken) {
+        setExtraKycLoaded(true);
+        return;
+      }
 
-    const toArray = (d) =>
-      Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
-    const headers = { Authorization: `Bearer ${bearertoken}` };
-    axios
-      .get(`${API_URL}/employment-status`, { headers })
-      .then((r) => setEmploymentStatuses(toArray(r.data)))
-      .catch(() => setEmploymentStatuses([]));
-    axios
-      .get(`${API_URL}/fetch-income`, { headers })
-      .then((r) => setIncomeSources(toArray(r.data)))
-      .catch(() => setIncomeSources([]));
-  }, [isIndividualAccount, bearertoken, dispatch]);
+      const toArray = (d) =>
+        Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
+      const headers = { Authorization: `Bearer ${bearertoken}` };
+
+      try {
+        await Promise.allSettled([
+          dispatch(fetchIscoCodes()),
+          dispatch(fetchTaxIdTypes()),
+          dispatch(fetchDocumentUploadTags()),
+          dispatch(fetchIndustryTypeVerticals()),
+          axios
+            .get(`${API_URL}/employment-status`, { headers })
+            .then((r) => setEmploymentStatuses(toArray(r.data)))
+            .catch(() => setEmploymentStatuses([])),
+          axios
+            .get(`${API_URL}/fetch-income`, { headers })
+            .then((r) => setIncomeSources(toArray(r.data)))
+            .catch(() => setIncomeSources([])),
+        ]);
+      } finally {
+        setExtraKycLoaded(true);
+      }
+    };
+
+    fetchExtraKycData();
+  }, [profileData, isIndividualAccount, bearertoken, dispatch]);
 
   // Industry types depend on selected vertical
   useEffect(() => {
@@ -4157,8 +4198,30 @@ const Profile = () => {
     }
   };
 
+  const isInitialProfilePending =
+    !profileData &&
+    !profileError &&
+    !hasAttemptedProfileFetch.current &&
+    Boolean(bearertoken && customerId);
+
+  const isPageLoading =
+    profileLoading ||
+    isInitialProfilePending ||
+    countriesLoading ||
+    chargesLoading ||
+    (!profileError &&
+      Boolean(profileData) &&
+      (additionalDataLoading ||
+        gendersNationalitiesLoading ||
+        (isIndividualAccount
+          ? occupationsLoading ||
+          !occupationsLoaded ||
+          !extraKycLoaded ||
+          idDocumentTypesLoading
+          : !initialTabLoaded)));
+
   // =============== LOADING STATE ===============
-  if (profileLoading) {
+  if (isPageLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="flex flex-col items-center">
@@ -5736,17 +5799,17 @@ const Profile = () => {
                             isSearchable
                             classNamePrefix="react-select"
                           />
-                          ) : (
-                            <span className="text-sm font-medium text-gray-800 block py-2">
-                              {displayProfileData.id_document_type_country_name ||
-                                reduxCountries?.find(
-                                  (c) =>
-                                    String(c.id) ===
-                                    String(displayProfileData.id_document_type_country_id)
-                                )?.name ||
-                                "N/A"}
-                            </span>
-                          )}
+                        ) : (
+                          <span className="text-sm font-medium text-gray-800 block py-2">
+                            {displayProfileData.id_document_type_country_name ||
+                              reduxCountries?.find(
+                                (c) =>
+                                  String(c.id) ===
+                                  String(displayProfileData.id_document_type_country_id)
+                              )?.name ||
+                              "N/A"}
+                          </span>
+                        )}
                       </div>
 
                       <div>
