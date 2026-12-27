@@ -277,7 +277,7 @@ const router = createBrowserRouter([
         ],
       },
       {
-        path: "profile/:customerId",
+        path: "profile/:customerUuid",
         element: <Profile />,
       },
       {

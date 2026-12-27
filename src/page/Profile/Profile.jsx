@@ -306,7 +306,7 @@ const InvalidExpiryDateModal = ({ isOpen, onClose }) => {
 };
 
 const Profile = () => {
-  const { customerId } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -616,47 +616,16 @@ const Profile = () => {
   }, [emailPasscodeResendTimer]);
 
   // =============== FIX: Fetch profile data if missing in Redux ===============
+  const hasAttemptedProfileFetch = React.useRef(false);
+
   useEffect(() => {
     const fetchProfileIfNeeded = async () => {
-      // Check if we have necessary tokens and customerId
-      if (!bearertoken || !customerId) {
-        console.log("❌ Profile: Missing token or customerId", {
-          bearertoken: !!bearertoken,
-          customerId: customerId,
-        });
-        return;
-      }
+      if (!bearertoken || !customerId) return;
+      if (profileData || profileLoading || profileError) return;
+      if (hasAttemptedProfileFetch.current) return;
 
-      // If we already have data, no need to fetch
-      if (profileData) {
-        console.log("✅ Profile: Already have data in Redux", {
-          firstName: profileData.first_name,
-          lastName: profileData.last_name,
-        });
-        return;
-      }
-
-      // If we're already loading, wait
-      if (profileLoading) {
-        console.log("⏳ Profile: Already loading from Redux");
-        return;
-      }
-
-      // If there's an error, don't try to fetch
-      if (profileError) {
-        console.log("❌ Profile: Error in Redux", profileError);
-        return;
-      }
-
-      // No data and not loading/error - fetch the profile
-      console.log("🚀 Profile: Fetching profile data (missing in Redux)");
-
-      try {
-        await dispatch(fetchUserProfile({ customerId, bearertoken }));
-        console.log("✅ Profile: Successfully dispatched fetch");
-      } catch (error) {
-        console.error("❌ Profile: Failed to fetch profile", error);
-      }
+      hasAttemptedProfileFetch.current = true;
+      await dispatch(fetchUserProfile({ customerId, bearertoken }));
     };
 
     fetchProfileIfNeeded();
@@ -668,6 +637,7 @@ const Profile = () => {
     bearertoken,
     dispatch,
   ]);
+
   // =============== END FIX ===============
 
   // Scroll down to the update document card
@@ -2832,7 +2802,7 @@ const Profile = () => {
           />
         ) : (
           <span className="text-sm font-medium text-gray-800 block py-2">
-            {displayProfileData[displayKey] || "N/A"}
+            {displayProfileData[displayKey] || current?.label || "N/A"}
           </span>
         )}
       </div>
@@ -5600,7 +5570,11 @@ const Profile = () => {
                           )
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.occupation_name || "N/A"}
+                            {displayProfileData.occupation_name ||
+                              occupations.find(
+                                (o) => String(o.id) === String(displayProfileData.occupation_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>
@@ -5704,7 +5678,11 @@ const Profile = () => {
                           )
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.id_document_type_name || "N/A"}
+                            {displayProfileData.id_document_type_name ||
+                              idDocumentTypes.find(
+                                (t) => String(t.id) === String(displayProfileData.id_document_type_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>
@@ -5758,11 +5736,17 @@ const Profile = () => {
                             isSearchable
                             classNamePrefix="react-select"
                           />
-                        ) : (
-                          <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.id_document_type_country_name || "N/A"}
-                          </span>
-                        )}
+                          ) : (
+                            <span className="text-sm font-medium text-gray-800 block py-2">
+                              {displayProfileData.id_document_type_country_name ||
+                                reduxCountries?.find(
+                                  (c) =>
+                                    String(c.id) ===
+                                    String(displayProfileData.id_document_type_country_id)
+                                )?.name ||
+                                "N/A"}
+                            </span>
+                          )}
                       </div>
 
                       <div>

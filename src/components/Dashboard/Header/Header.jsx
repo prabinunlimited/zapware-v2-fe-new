@@ -302,8 +302,9 @@ const Header = ({ customerId }) => {
 
   // Navigation handlers
   const handleProfileClick = useCallback(() => {
-    clearAndNavigate(`/profile/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    const customerUuid = localStorage.getItem("customer_uuid");
+    clearAndNavigate(`/profile/${customerUuid}`);
+  }, [clearAndNavigate]);
 
   const handleBeneficiariesClick = useCallback(() => {
     clearAndNavigate(`/beneficiaries/${customerId}`);
@@ -574,35 +575,35 @@ const Header = ({ customerId }) => {
         localStorage.setItem('institutionName', profileData.institution_name);
         return profileData.institution_name;
       }
-      
+
       // If individual, show first name
-      if (profileData.first_name && 
-          profileData.first_name !== "User" && 
-          profileData.first_name !== "undefined" && 
-          profileData.first_name !== "null") {
+      if (profileData.first_name &&
+        profileData.first_name !== "User" &&
+        profileData.first_name !== "undefined" &&
+        profileData.first_name !== "null") {
         return profileData.first_name;
       }
     }
-    
+
     // 2. Check localStorage for institution name (for page refresh)
     const storedInstitution = localStorage.getItem('institutionName');
     if (storedInstitution) {
       return storedInstitution;
     }
-    
+
     // 3. Check localStorage for individual name
     const storedName = localStorage.getItem("firstName");
-    if (storedName && 
-        storedName !== "User" && 
-        storedName !== "undefined" && 
-        storedName !== "null") {
+    if (storedName &&
+      storedName !== "User" &&
+      storedName !== "undefined" &&
+      storedName !== "null") {
       return storedName;
     }
-    
+
     // 4. If nothing works, show "User"
     return "User";
   }, [profileData]);
-  
+
   const ProfileSection = useMemo(() => {
     if (profileLoading && !profileData) {
       return (

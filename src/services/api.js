@@ -20,7 +20,7 @@ const BYPASS_COORDINATION_ENDPOINTS = [
   "request-passcode-login",
   "send-otp-login",
   "payout/remit-payout",
-  "/profile",
+  "customers/get-profile",
   "/update-ticket-status",
   "/update-ticket",
   "/store-ticket",
