@@ -35,7 +35,10 @@ import {
 } from "../Transaction/TransactionSlice";
 
 const AllTransactions = () => {
-  const { customerId, selectedCurrencyCode } = useParams();
+  const { customerUuid: paramCustomerUuid, selectedCurrencyCode } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid =
+    paramCustomerUuid || localStorage.getItem("customer_uuid");
   const reduxSelectedCurrency = useSelector(selectSelectedCurrency);
   const currentCurrency = selectedCurrencyCode || reduxSelectedCurrency || 'all';
 
@@ -102,10 +105,10 @@ const AllTransactions = () => {
           const currencies = response.data.data.map((item) => ({
             code: item.currency_code,
           }));
-        
+
           setAvailableCurrencies(currencies);
           setHasFetchedCurrencies(true);
-        
+
           console.log("Remittance currencies loaded:", currencies);
         }
       } else {

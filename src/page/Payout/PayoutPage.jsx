@@ -233,7 +233,9 @@ const PayoutPage = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const { customerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid = paramCustomerUuid || localStorage.getItem("customer_uuid");
   const bearertoken = localStorage.getItem("bearertoken");
 
   // Select state from Redux
@@ -719,7 +721,7 @@ const PayoutPage = () => {
   };
 
   const handleAddBeneficiary = () => {
-    navigate(`/addbeneficiary/${customerId}`, {
+    navigate(`/addbeneficiary/${customerUuid}`, {
       state: { is_payout: "y" },
     });
   };

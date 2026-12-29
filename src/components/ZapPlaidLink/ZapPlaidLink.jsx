@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import Modal from "react-modal";
 
@@ -32,7 +31,7 @@ const customStyles = {
 
 const ZapPlaidLink = ({ onSuccess, onClose, showButton = true, autoInitialize = false }) => {
   const dispatch = useDispatch();
-  const { customerId } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
   const linkHandlerRef = useRef(null);
   const [scriptLoaded, setScriptLoaded] = useState(false);
 

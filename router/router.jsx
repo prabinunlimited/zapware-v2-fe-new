@@ -171,32 +171,32 @@ const router = createBrowserRouter([
         element: <Home />,
       },
       {
-        path: "monthlytransactions/:customerId",
+        path: "monthlytransactions/:customerUuid",
         element: <MonthlyTransactions />,
       },
       {
-        path: "alltransactions/:customerId/:selectedCurrencyCode?",
+        path: "alltransactions/:customerUuid/:selectedCurrencyCode?",
         element: <AllTransactions />,
       },
       {
-        path: "transfer/:customerId",
+        path: "transfer/:customerUid",
         element: <TransferBalancePage />,
       },
       {
-        path: "deposit/:customerId",
+        path: "deposit/:customerUid",
         element: <DepositPage />,
       },
 
       {
-        path: "convert/:customerId",
+        path: "convert/:customerUuid",
         element: <Convert />,
       },
       {
-        path: "linkbank/:customerId",
+        path: "linkbank/:customerUuid",
         element: <BankLink />,
       },
       {
-        path: "deposit/:customerId/:currency",
+        path: "deposit/:customerUid/:currency",
         element: <DepositPage />,
       },
       {
@@ -212,27 +212,27 @@ const router = createBrowserRouter([
         element: <CardPaymentIframe />,
       },
       {
-        path: "team/:customerId",
+        path: "team/:customerUuid",
         element: <Team />,
       },
       {
-        path: "addteam/:customerId",
+        path: "addteam/:customerUuid",
         element: <AddTeamMember />
       },
       {
-        path: "editmember/:customerId/:staffId",
+        path: "editmember/:customerUuid/:staffId",
         element: <AddTeamMember />
       },
       {
-        path: "homeremit/:customerId",
+        path: "homeremit/:customerUuid",
         element: <HomeRemit />,
       },
       {
-        path: "beneficiaries/:customerId",
+        path: "beneficiaries/:customerUuid",
         element: <Beneficiaries />,
       },
       {
-        path: "addbeneficiary/:customerId",
+        path: "addbeneficiary/:customerUuid",
         element: <AddBeneficiary />,
       },
       {
@@ -281,23 +281,23 @@ const router = createBrowserRouter([
         element: <Profile />,
       },
       {
-        path: "change-password/:customerId",
+        path: "change-password/:customerUuid",
         element: <ChangePassword />,
       },
       {
-        path: "payout/:customerId",
+        path: "payout/:customerUuid",
         element: <PayoutPage />,
       },
       {
-        path: "remittance/:customerId",
+        path: "remittance/:customerUuid",
         element: <Remittance />,
       },
       {
-        path: "recurring-remit/:customerId",
+        path: "recurring-remit/:customerUuid",
         element: <RecurringRemit />,
       },
       {
-        path: "recurring-remit/:customerId/:recurringRemittanceId",
+        path: "recurring-remit/:customerUuid/:recurringRemittanceId",
         element: <RecurringRemitDetail />,
       },
       {
@@ -305,39 +305,39 @@ const router = createBrowserRouter([
         element: <BankLetter />,
       },
       {
-        path: "customer-support/:customerId",
+        path: "customer-support/:customerUuid",
         element: <CustomerSupport />,
       },
       {
-        path: "edit-business-information/:customerId",
+        path: "edit-business-information/:customerUuid",
         element: <BusinessInformationEdit />,
       },
       {
-        path: "edit-responsible-person/:customerId",
+        path: "edit-responsible-person/:customerUuid",
         element: <ResponsiblePersonEdit />,
       },
       {
-        path: "add-controller/:customerId",
+        path: "add-controller/:customerUuid",
         element: <EditController />,
       },
       {
-        path: "edit-controller/:customerId/:controllerId?",
+        path: "edit-controller/:customerUuid/:controllerId?",
         element: <EditController />,
       },
       {
-        path: "add-owner/:customerId",
+        path: "add-owner/:customerUuid",
         element: <EditOwner />,
       },
       {
-        path: "edit-owner/:customerId/:ownerId",
+        path: "edit-owner/:customerUuid/:ownerId?",
         element: <EditOwner />,
       },
       {
-        path: "request-remit/:customerId",
+        path: "request-remit/:customerUuid",
         element: <RequestRemit />,
       },
       {
-        path: "request-to-pay/:customerId",
+        path: "request-to-pay/:customerUuid",
         element: <RequestToPay />,
       },
     ],

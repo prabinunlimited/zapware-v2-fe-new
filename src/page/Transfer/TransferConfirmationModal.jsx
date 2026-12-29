@@ -1,6 +1,6 @@
 import React from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useParams, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { RingLoader } from "react-spinners";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -20,7 +20,7 @@ const TransferConfirmationModal = ({
   textColorProps,
 }) => {
   const dispatch = useDispatch();
-  const { customerId } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
   const navigate = useNavigate();
   const customerBankAccounts = useSelector(selectCustomerBankAccounts);
 

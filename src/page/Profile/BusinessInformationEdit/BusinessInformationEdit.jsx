@@ -230,7 +230,9 @@ const FormField = ({
 
 // ===================== MAIN COMPONENT =====================
 const BusinessInformationEdit = () => {
-    const { customerId } = useParams();
+    const { customerUuid: paramCustomerUuid } = useParams();
+    const customerUuid =
+        paramCustomerUuid || localStorage.getItem("customer_uuid");
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
@@ -353,7 +355,6 @@ const BusinessInformationEdit = () => {
     useEffect(() => {
         const fetchBusinessInfo = async () => {
             try {
-                const customerUuid = localStorage.getItem('customer_uuid');
                 if (!customerUuid) {
                     throw new Error('Customer UUID not found');
                 }
@@ -481,7 +482,7 @@ const BusinessInformationEdit = () => {
                 clearTimeout(zipDebounceTimer);
             }
         };
-    }, [customerId, authtoken, dispatch]);
+    }, [customerUuid, authtoken, dispatch]);
 
     // ===================== FETCH STATES WHEN COUNTRY CHANGES =====================
     useEffect(() => {
@@ -559,7 +560,6 @@ const BusinessInformationEdit = () => {
         setErrors({});
 
         try {
-            const customerUuid = localStorage.getItem('customer_uuid');
             const authCustomerId = localStorage.getItem('authcustomer_id');
             if (!customerUuid) {
                 throw new Error('Customer UUID not found');
@@ -697,12 +697,12 @@ const BusinessInformationEdit = () => {
     };
 
     const handleCancel = () => {
-        navigate(`/profile/${customerId}`);
+        navigate(`/profile/${customerUuid}`);
     };
 
     const handleSuccessModalClose = () => {
         setShowSuccessModal(false);
-        navigate(`/profile/${customerId}`);
+        navigate(`/profile/${customerUuid}`);
     };
 
     // ===================== OPTIONS =====================

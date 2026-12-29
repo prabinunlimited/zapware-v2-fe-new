@@ -113,6 +113,8 @@ const Header = ({ customerId }) => {
   const fetchStatus = useSelector(selectFetchStatus);
 
   const bearertoken = localStorage.getItem("bearertoken");
+  const numericCustomerId = localStorage.getItem("authcustomer_id");
+  const customerUuid = localStorage.getItem("customer_uuid");
 
   // Helper: clear coordinator locks and navigate safely
   const clearAndNavigate = useCallback(
@@ -192,8 +194,8 @@ const Header = ({ customerId }) => {
   }, [authtoken, dispatch]);
 
   const handleChangePassword = useCallback(() => {
-    clearAndNavigate(`/change-password/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    clearAndNavigate(`/change-password/${customerUuid}`);
+  }, [customerUuid, clearAndNavigate]);
 
   // Close mobile menu when clicking outside
   useEffect(() => {
@@ -268,21 +270,21 @@ const Header = ({ customerId }) => {
 
       const shouldFetchProfile =
         bearertoken &&
-        customerId &&
+        numericCustomerId &&
         !hasValidReduxData &&
         !hasValidStorageData &&
         !profileLoading;
 
       if (shouldFetchProfile) {
         console.log("👤 Header: Fetching profile");
-        dispatch(fetchUserProfile({ customerId, bearertoken }));
+        dispatch(fetchUserProfile({ customerId: numericCustomerId, bearertoken }));
       }
     }, 300);
 
     return () => {
       if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
     };
-  }, [dispatch, bearertoken, customerId, profileLoading, profileData]);
+  }, [dispatch, bearertoken, numericCustomerId, profileLoading, profileData]);
 
   // Load profile picture from localStorage and Redux
   useEffect(() => {
@@ -302,17 +304,16 @@ const Header = ({ customerId }) => {
 
   // Navigation handlers
   const handleProfileClick = useCallback(() => {
-    const customerUuid = localStorage.getItem("customer_uuid");
     clearAndNavigate(`/profile/${customerUuid}`);
   }, [clearAndNavigate]);
 
   const handleBeneficiariesClick = useCallback(() => {
-    clearAndNavigate(`/beneficiaries/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    clearAndNavigate(`/beneficiaries/${customerUuid}`);
+  }, [customerUuid, clearAndNavigate]);
 
   const handleTeamClick = useCallback(() => {
-    clearAndNavigate(`/team/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    clearAndNavigate(`/team/${customerUuid}`);
+  }, [customerUuid, clearAndNavigate]);
 
   const handleChangePasswordStaff = useCallback(() => {
     clearAndNavigate(`/changepasswordstaff/${staffId}`);
@@ -429,7 +430,13 @@ const Header = ({ customerId }) => {
     }
 
     return baseItems;
-  }, [customerType, handleProfileClick, handleBeneficiariesClick, handleTeamClick]);
+  }, [
+    customerType,
+    handleProfileClick,
+    handleBeneficiariesClick,
+    handleChangePassword,
+    handleTeamClick,
+  ]);
 
   // Mobile Menu Component
   const MobileMenu = () => (
@@ -965,14 +972,14 @@ const Header = ({ customerId }) => {
           <div className="flex items-center flex-shrink-0">
             {isRemittanceOnlyCustomer === "Y" ? (
               <Link
-                to={`/homeremit/${customerId}`}
+                to={`/homeremit/${customerUuid}`}
                 className="flex items-center text-white hover:text-gray-200 transition-all duration-300 group"
               >
                 {LogoContent}
               </Link>
             ) : (
               <Link
-                to={`/home/${customerId}`}
+                to={`/home/${customerUuid}`}
                 className="flex items-center text-white hover:text-gray-200 transition-all duration-300 group"
               >
                 {LogoContent}

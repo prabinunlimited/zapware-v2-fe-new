@@ -38,6 +38,7 @@ const PaymentInitiation = ({
 
   // Get customer ID and token
   const customerId = propCustomerId || localStorage.getItem("authcustomer_id");
+  const customerUuid = localStorage.getItem("customer_uuid");
   const authToken = localStorage.getItem("authtoken");
 
   // Reset state when modal closes
@@ -420,10 +421,10 @@ const PaymentInitiation = ({
           handleClose();
 
           // Navigate based on transaction type
-          if (customerId) {
+          if (customerUuid) {
             const destination =
               transactionType === "deposit"
-                ? `/dashboard/${customerId}`
+                ? `/home/${customerUuid}`
                 : `/remittance/success/${transId || "success"}`;
 
             navigate(destination, {
@@ -476,8 +477,8 @@ const PaymentInitiation = ({
         }
 
         // Navigate back with error state
-        if (customerId) {
-          navigate(`/dashboard/${customerId}`, {
+        if (customerUuid) {
+          navigate(`/home/${customerUuid}`, {
             state: {
               error: errorMessage,
               transactionType: transactionType,
@@ -514,8 +515,8 @@ const PaymentInitiation = ({
       handleClose();
 
       // Navigate back to dashboard
-      if (customerId) {
-        navigate(`/dashboard/${customerId}`);
+      if (customerUuid) {
+        navigate(`/home/${customerUuid}`);
       }
     },
     onEvent: (eventName, metadata) => {

@@ -306,7 +306,9 @@ const InvalidExpiryDateModal = ({ isOpen, onClose }) => {
 };
 
 const Profile = () => {
+  const { customerUuid: paramCustomerUuid } = useParams();
   const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid =paramCustomerUuid ||localStorage.getItem("customer_uuid")
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -2897,7 +2899,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/edit-business-information/${customerId}`)}
+                  onClick={() => navigate(`/edit-business-information/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3164,7 +3166,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/edit-responsible-person/${customerId}`)}
+                  onClick={() => navigate(`/edit-responsible-person/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3308,7 +3310,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/add-controller/${customerId}`)}
+                  onClick={() => navigate(`/add-controller/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3427,7 +3429,7 @@ const Profile = () => {
                         <motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
-                          onClick={() => navigate(`/edit-controller/${customerId}/${controller.controller_uuid}`)}
+                          onClick={() => navigate(`/edit-controller/${customerUuid}/${controller.controller_uuid}`)}
                           className={`flex-1 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                           style={headerColorProps.style}
                         >
@@ -3492,7 +3494,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/add-owner/${customerId}`)}
+                  onClick={() => navigate(`/add-owner/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3814,7 +3816,7 @@ const Profile = () => {
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
-                        onClick={() => navigate(`/edit-owner/${customerId}/${owner.owner_uuid}`)}
+                        onClick={() => navigate(`/edit-owner/${customerUuid}/${owner.owner_uuid}`)}
                         className={`flex-1 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                         style={headerColorProps.style}
                       >

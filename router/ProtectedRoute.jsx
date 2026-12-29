@@ -48,15 +48,15 @@ const ProtectedRoute = () => {
     const partnerId = localStorage.getItem("whitelabelledpartnerid");
     const REMITTANCE_ONLY_PARTNER_IDS = ["4", "8"];
     const isRemittancePartner = REMITTANCE_ONLY_PARTNER_IDS.includes(partnerId);
-
+    
     return isRemittanceOnlyCustomer || isRemittancePartner;
   };
 
   // Helper function to get the correct homepage path
-  const getHomepagePath = (customerId) => {
-    const customerUuid = localStorage.getItem("customer_uuid");
+  const getHomepagePath = () => {
+    const customerUuid = localStorage.getItem("customer_uuid") 
     return shouldRedirectToRemittanceHome()
-      ? `/homeremit/${customerId}`
+      ? `/homeremit/${customerUuid}`
       : `/home/${customerUuid}`;
   };
 
@@ -146,15 +146,9 @@ const ProtectedRoute = () => {
   if (location.pathname.includes("/undefined/")) {
     const correctedPath = location.pathname.replace(
       "/undefined/",
-      `/${customerId}/`,
+      `/${storedCustomerUuid || customerId}/`,
     );
     return <Navigate to={correctedPath} replace />;
-  }
-
-  // Validate route customerId matches stored customerId
-  if (routeCustomerUuid && routeCustomerUuid !== storedCustomerUuid) {
-    const redirectPath = getHomepagePath(customerId);
-    return <Navigate to={redirectPath} replace />;
   }
 
   // Add: Validate route customerUuid matches stored customer_uuid

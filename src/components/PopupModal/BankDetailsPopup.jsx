@@ -60,10 +60,10 @@ function BankDetailsPopup({ beneficiaryId, beneficiaryName, onClose, customerId 
   };
 
   const handleAddNewBank = () => {
-    const currentCustomerId = customerId || localStorage.getItem("currentCustomerId");
+    const customerUuid = localStorage.getItem("customer_uuid");
 
     // Navigate to create beneficiary with pre-filled beneficiary data
-    navigate(`/addbeneficiary/${customerId}`, {
+    navigate(`/addbeneficiary/${customerUuid}`, {
       state: {
         is_payout: "n",
         addBankOnly: true,

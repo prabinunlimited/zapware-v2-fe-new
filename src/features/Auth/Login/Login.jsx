@@ -482,6 +482,8 @@ const Login = () => {
       dispatch(setRedirecting(true));
       handleSuccessfulLoginRedirect({
         customer_id: auth.customerId,
+        customerUuid: processedData.customerUuid,
+        customerUuid: auth.user?.customerUuid,
         isRemittanceOnlyCustomer: auth.user?.isRemittanceOnlyCustomer || false,
         beneficaryLogin: auth.user?.beneficaryLogin,   // NEW
         beneficaryId: auth.user?.beneficaryId,
@@ -513,11 +515,10 @@ const Login = () => {
       processedData.isRemittanceOnlyCustomer === "Y" ||
       processedData.isRemittanceOnlyCustomer === true;
 
-    const customerUuid =
-      processedData.customerUuid || localStorage.getItem("customer_uuid");
+      const customerUuid = processedData.customerUuid ||localStorage.getItem("customer_uuid") 
 
     const redirectPath = shouldRedirectToHomeRemit
-      ? `/homeremit/${processedData.customer_id}`
+      ? `/homeremit/${customerUuid}`
       : `/home/${customerUuid}`;
 
     navigate(redirectPath, { replace: true });
@@ -1808,6 +1809,7 @@ const Login = () => {
           dispatch(setRedirecting(true));
           handleSuccessfulLoginRedirect({
             customer_id: customerId,
+            customerUuid: processedData.customerUuid,
             isRemittanceOnlyCustomer: processedData.isRemittanceOnlyCustomer,
             beneficaryLogin: processedData.beneficaryLogin,   // NEW
             beneficaryId: processedData.beneficaryId,
@@ -2101,6 +2103,7 @@ const Login = () => {
           dispatch(setRedirecting(true));
           handleSuccessfulLoginRedirect({
             customer_id: result.customer_id,
+            customerUuid: result.customerUuid,
             isRemittanceOnlyCustomer: result.isRemittanceOnlyCustomer || false,
             beneficaryLogin: result.beneficaryLogin,   // NEW
             beneficaryId: result.beneficaryId,
