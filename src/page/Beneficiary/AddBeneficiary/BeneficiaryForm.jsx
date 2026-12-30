@@ -12,6 +12,7 @@ import { RingLoader } from "react-spinners";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Select from "react-select";
+import axios from "axios";
 import {
   FaMoneyBillWave,
   FaArrowLeft,
@@ -476,6 +477,8 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
   const [selectedCountryCode, setSelectedCountryCode] = useState("");
 
   const [validationError, setValidationError] = useState(null);
+  const [industryTypes, setIndustryTypes] = useState([]);
+  const [industryTypesLoading, setIndustryTypesLoading] = useState(false);
 
   // Swift support function
   const isSwiftSupportedForCurrency = (currency) => {
@@ -693,6 +696,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
       nic_bcc_code: initialData?.nic_bcc_code || "",
       beneficiary_id_type: initialData?.beneficiary_id_type || "",
       beneficiary_id_number: initialData?.beneficiary_id_number || "",
+      business_industry_type: initialData?.business_industry_type?.toString() || "",
     },
     onSubmit: () => {
       // Empty function - we'll handle submission in Step 2
@@ -847,6 +851,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
         nic_bcc_code: beneficiaryDetails.nic_bcc_code || "",
         beneficiary_id_type: beneficiaryDetails.beneficiary_id_type || "",
         beneficiary_id_number: beneficiaryDetails.beneficiary_id_number || "",
+        business_industry_type: beneficiaryDetails.business_industry_type?.toString() || "",
       });
 
       // For addBankOnly mode, start with empty bank account
@@ -920,6 +925,59 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
       dispatch(fetchCountries());
     }
   }, [dispatch]);
+
+  useEffect(() => {
+    if (formik.values.beneftype !== "institution" || industryTypes.length > 0) {
+      return;
+    }
+  
+    let cancelled = false;
+  
+    const fetchIndustryTypes = async () => {
+      setIndustryTypesLoading(true);
+      try {
+        const baseUrl = import.meta.env.VITE_API_URL;
+        const token = localStorage.getItem("bearertoken") ;
+  
+        const response = await axios.post(
+          `${baseUrl}/industry-types-vertical-id-bank-accounts`,
+          {
+            industry_type_vertical_id: null,
+            bank_account_types: null,
+          },
+          {
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+  
+        const list = (response.data?.data || []).map((item) => ({
+          id: item.id,
+          name: item.name?.replace(/&amp;/g, "&") || "",
+        }));
+  
+        if (!cancelled) {
+          setIndustryTypes(list);
+        }
+      } catch (error) {
+        console.error("❌ Failed to fetch industry types:", error);
+        toast.error("Failed to load industry types");
+      } finally {
+        if (!cancelled) {
+          setIndustryTypesLoading(false);
+        }
+      }
+    };
+  
+    fetchIndustryTypes();
+  
+    return () => {
+      cancelled = true;
+    };
+  }, [formik.values.beneftype, industryTypes.length]);
+  
 
   // Fetch banks and ID types based on step and currency
   useEffect(() => {
@@ -1311,6 +1369,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
           nic_bcc_code: beneficiaryData.nic_bcc_code || "",
           beneficiary_id_type: beneficiaryData.beneficiary_id_type || "",
           beneficiary_id_number: beneficiaryData.beneficiary_id_number || "",
+          business_industry_type: beneficiaryData.business_industry_type?.toString() || "",
         };
 
         console.log("📝 Form values to set:", formValues);
@@ -2014,6 +2073,10 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
       address: "",
       nic_bcc_code: formik.values.nic_bcc_code,
       country_phone_code: cleanedCountryCode,
+      ...(formik.values.beneftype === "institution" &&
+        formik.values.business_industry_type
+        ? { business_industry_type: Number(formik.values.business_industry_type) }
+        : {}),
     };
 
     // Prepare bank accounts - filter out empty ones for existing beneficiary
@@ -4747,6 +4810,58 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
                         onChange={(selectedOption) => {
                           if (!usingExistingBeneficiary) {
                             formik.setFieldValue("nationality_id", selectedOption?.value || "");
+                          }
+                        }}
+                        styles={customStyles}
+                      />
+                    </div>
+                  )}
+
+                  {/* Industry Type - Only show for institutions */}
+                  {formik.values.beneftype === "institution" && (
+                    <div>
+                      <FieldLabel>
+                        Industry Type
+                        {usingExistingBeneficiary && (
+                          <span className="ml-2 text-xs text-gray-500">
+                            (Pre-filled - Cannot Edit)
+                          </span>
+                        )}
+                      </FieldLabel>
+                      <Select
+                        className="text-sm"
+                        classNamePrefix="select"
+                        options={industryTypes.map((item) => ({
+                          value: item.id.toString(),
+                          label: item.name,
+                        }))}
+                        placeholder={
+                          industryTypesLoading
+                            ? "Loading industry types..."
+                            : "Search and select industry type (Optional)..."
+                        }
+                        isLoading={industryTypesLoading}
+                        isSearchable
+                        isClearable
+                        isDisabled={usingExistingBeneficiary || industryTypesLoading}
+                        value={
+                          formik.values.business_industry_type
+                            ? {
+                              value: formik.values.business_industry_type,
+                              label:
+                                industryTypes.find(
+                                  (item) =>
+                                    item.id.toString() === formik.values.business_industry_type
+                                )?.name || formik.values.business_industry_type,
+                            }
+                            : null
+                        }
+                        onChange={(selectedOption) => {
+                          if (!usingExistingBeneficiary) {
+                            formik.setFieldValue(
+                              "business_industry_type",
+                              selectedOption?.value || ""
+                            );
                           }
                         }}
                         styles={customStyles}
