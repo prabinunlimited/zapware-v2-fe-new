@@ -28,9 +28,10 @@ const PublicRoute = () => {
 
   // Helper function to get the correct homepage path
   const getHomepagePath = (customerId) => {
+    const customerUuid = localStorage.getItem("customer_uuid");
     return shouldRedirectToRemittanceHome()
       ? `/homeremit/${customerId}`
-      : `/home/${customerId}`;
+      : `/home/${customerUuid}`;
   };
 
   // Show nothing while initializing

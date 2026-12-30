@@ -306,7 +306,9 @@ const InvalidExpiryDateModal = ({ isOpen, onClose }) => {
 };
 
 const Profile = () => {
-  const { customerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid =paramCustomerUuid ||localStorage.getItem("customer_uuid")
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -381,6 +383,11 @@ const Profile = () => {
   const [officeControllers, setOfficeControllers] = useState(null);
   const [uploadedDocuments, setUploadedDocuments] = useState([]);
   const [tabLoading, setTabLoading] = useState(false);
+  const [additionalDataLoading, setAdditionalDataLoading] = useState(true);
+  const [gendersNationalitiesLoading, setGendersNationalitiesLoading] = useState(true);
+  const [occupationsLoaded, setOccupationsLoaded] = useState(false);
+  const [extraKycLoaded, setExtraKycLoaded] = useState(false);
+  const [initialTabLoaded, setInitialTabLoaded] = useState(false);
 
   // Modal state for email/mobile change
   const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
@@ -452,8 +459,16 @@ const Profile = () => {
   const [documentTypes, setDocumentTypes] = useState([]);
   const [showDocumentDropdown, setShowDocumentDropdown] = useState(false);
   const [selectedDocumentType, setSelectedDocumentType] = useState(null);
+  const [selectedDocumentTag, setSelectedDocumentTag] = useState(null);
+  const [documentDescription, setDocumentDescription] = useState("");
   const [documentUploadLoading, setDocumentUploadLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [updatingDocument, setUpdatingDocument] = useState(null);
+  const [updateDocTypeId, setUpdateDocTypeId] = useState("");
+  const [updateDocTag, setUpdateDocTag] = useState(null);
+  const [updateDocDescription, setUpdateDocDescription] = useState("");
+  const [updateDocFile, setUpdateDocFile] = useState(null);
+  const [updateDocLoading, setUpdateDocLoading] = useState(false);
 
   const [newIdDocumentNumber, setNewIdDocumentNumber] = useState("");
   const [newIdDocumentTypeId, setNewIdDocumentTypeId] = useState("");
@@ -608,47 +623,16 @@ const Profile = () => {
   }, [emailPasscodeResendTimer]);
 
   // =============== FIX: Fetch profile data if missing in Redux ===============
+  const hasAttemptedProfileFetch = React.useRef(false);
+
   useEffect(() => {
     const fetchProfileIfNeeded = async () => {
-      // Check if we have necessary tokens and customerId
-      if (!bearertoken || !customerId) {
-        console.log("❌ Profile: Missing token or customerId", {
-          bearertoken: !!bearertoken,
-          customerId: customerId,
-        });
-        return;
-      }
+      if (!bearertoken || !customerId) return;
+      if (profileData || profileLoading || profileError) return;
+      if (hasAttemptedProfileFetch.current) return;
 
-      // If we already have data, no need to fetch
-      if (profileData) {
-        console.log("✅ Profile: Already have data in Redux", {
-          firstName: profileData.first_name,
-          lastName: profileData.last_name,
-        });
-        return;
-      }
-
-      // If we're already loading, wait
-      if (profileLoading) {
-        console.log("⏳ Profile: Already loading from Redux");
-        return;
-      }
-
-      // If there's an error, don't try to fetch
-      if (profileError) {
-        console.log("❌ Profile: Error in Redux", profileError);
-        return;
-      }
-
-      // No data and not loading/error - fetch the profile
-      console.log("🚀 Profile: Fetching profile data (missing in Redux)");
-
-      try {
-        await dispatch(fetchUserProfile({ customerId, bearertoken }));
-        console.log("✅ Profile: Successfully dispatched fetch");
-      } catch (error) {
-        console.error("❌ Profile: Failed to fetch profile", error);
-      }
+      hasAttemptedProfileFetch.current = true;
+      await dispatch(fetchUserProfile({ customerId, bearertoken }));
     };
 
     fetchProfileIfNeeded();
@@ -660,6 +644,7 @@ const Profile = () => {
     bearertoken,
     dispatch,
   ]);
+
   // =============== END FIX ===============
 
   // Scroll down to the update document card
@@ -714,7 +699,13 @@ const Profile = () => {
   // Fetch additional profile data that's not in Redux
   useEffect(() => {
     const fetchAdditionalProfileData = async () => {
-      if (!profileData || !customerId) return;
+      if (!profileData) return;
+      if (!customerId || !authtoken || !bearertoken) {
+        setAdditionalDataLoading(false);
+        return;
+      }
+
+      setAdditionalDataLoading(true);
 
       try {
         console.log("📸 Profile: Fetching additional profile data");
@@ -801,20 +792,22 @@ const Profile = () => {
       } finally {
         // ✅ Always hide loading
         setSaveLoading(false);
+        setAdditionalDataLoading(false);
       }
     };
 
-    if (profileData && customerId && authtoken && bearertoken) {
-      fetchAdditionalProfileData();
-    }
+    fetchAdditionalProfileData();
   }, [profileData, customerId, authtoken, bearertoken]);
-  // Fetch tab data when tab changes - ONLY for non-individual accounts
+
   // Fetch tab data when tab changes - ONLY for non-individual accounts
   useEffect(() => {
     const fetchTabData = async () => {
+      if (!profileData) return;
+
       // Don't fetch ANY tab data for individual accounts
       if (isIndividualAccount) {
         console.log("👤 Profile: Individual account, skipping tab data fetch");
+        setInitialTabLoaded(true);
         return;
       }
 
@@ -826,6 +819,7 @@ const Profile = () => {
           customerUuid: !!customerUuid,
           authtoken: !!authtoken
         });
+        setInitialTabLoaded(true);
         return;
       }
 
@@ -871,7 +865,14 @@ const Profile = () => {
               headers: { Authorization: `Bearer ${authtoken}` },
             });
             setUploadedDocuments(response.data);
+            if (documentTypes.length === 0) {
+              fetchDocumentTypes();
+            }
+            if (documentUploadTags.length === 0) {
+              dispatch(fetchDocumentUploadTags());
+            }
             break;
+
           default:
             break;
         }
@@ -882,11 +883,12 @@ const Profile = () => {
         // Optionally set error state or show toast notification
       } finally {
         setTabLoading(false);
+        setInitialTabLoaded(true);
       }
     };
 
     fetchTabData();
-  }, [activeTab, authtoken, isIndividualAccount]); // Remove uuid from dependencies since we get it inside
+  }, [activeTab, authtoken, isIndividualAccount, profileData]);  // Remove uuid from dependencies since we get it inside
 
   // Initialize editableData when profileData changes
   useEffect(() => {
@@ -936,8 +938,12 @@ const Profile = () => {
   // Fetch genders and nationalities
   useEffect(() => {
     const fetchData = async () => {
-      if (!bearertoken) return;
+      if (!bearertoken) {
+        setGendersNationalitiesLoading(false);
+        return;
+      }
 
+      setGendersNationalitiesLoading(true);
       try {
         console.log("👥 Profile: Fetching genders and nationalities");
 
@@ -955,6 +961,8 @@ const Profile = () => {
         setNationalities(nationalitiesRes.data);
       } catch (err) {
         console.error("❌ Profile: Failed to fetch genders/nationalities", err);
+      } finally {
+        setGendersNationalitiesLoading(false);
       }
     };
 
@@ -964,7 +972,11 @@ const Profile = () => {
   // Fetch occupations (individual accounts only)
   useEffect(() => {
     const fetchOccupations = async () => {
-      if (!isIndividualAccount || !bearertoken) return;
+      if (!profileData) return;
+      if (!isIndividualAccount || !bearertoken) {
+        setOccupationsLoaded(true);
+        return;
+      }
       try {
         setOccupationsLoading(true);
         const response = await axios.get(`${API_URL}/customers/fetch-occupation`, {
@@ -982,10 +994,11 @@ const Profile = () => {
         setOccupations([]);
       } finally {
         setOccupationsLoading(false);
+        setOccupationsLoaded(true);
       }
     };
     fetchOccupations();
-  }, [isIndividualAccount, bearertoken]);
+  }, [profileData, isIndividualAccount, bearertoken]);
 
   // Fetch ID document types (individual accounts only)
   useEffect(() => {
@@ -996,24 +1009,39 @@ const Profile = () => {
 
   // Fetch extra KYC dropdown data (individual accounts only)
   useEffect(() => {
-    if (!isIndividualAccount || !bearertoken) return;
-    dispatch(fetchIscoCodes());
-    dispatch(fetchTaxIdTypes());
-    dispatch(fetchDocumentUploadTags());
-    dispatch(fetchIndustryTypeVerticals());
+    const fetchExtraKycData = async () => {
+      if (!profileData) return;
+      if (!isIndividualAccount || !bearertoken) {
+        setExtraKycLoaded(true);
+        return;
+      }
 
-    const toArray = (d) =>
-      Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
-    const headers = { Authorization: `Bearer ${bearertoken}` };
-    axios
-      .get(`${API_URL}/employment-status`, { headers })
-      .then((r) => setEmploymentStatuses(toArray(r.data)))
-      .catch(() => setEmploymentStatuses([]));
-    axios
-      .get(`${API_URL}/fetch-income`, { headers })
-      .then((r) => setIncomeSources(toArray(r.data)))
-      .catch(() => setIncomeSources([]));
-  }, [isIndividualAccount, bearertoken, dispatch]);
+      const toArray = (d) =>
+        Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
+      const headers = { Authorization: `Bearer ${bearertoken}` };
+
+      try {
+        await Promise.allSettled([
+          dispatch(fetchIscoCodes()),
+          dispatch(fetchTaxIdTypes()),
+          dispatch(fetchDocumentUploadTags()),
+          dispatch(fetchIndustryTypeVerticals()),
+          axios
+            .get(`${API_URL}/employment-status`, { headers })
+            .then((r) => setEmploymentStatuses(toArray(r.data)))
+            .catch(() => setEmploymentStatuses([])),
+          axios
+            .get(`${API_URL}/fetch-income`, { headers })
+            .then((r) => setIncomeSources(toArray(r.data)))
+            .catch(() => setIncomeSources([])),
+        ]);
+      } finally {
+        setExtraKycLoaded(true);
+      }
+    };
+
+    fetchExtraKycData();
+  }, [profileData, isIndividualAccount, bearertoken, dispatch]);
 
   // Industry types depend on selected vertical
   useEffect(() => {
@@ -1875,6 +1903,14 @@ const Profile = () => {
     }
   };
 
+  const closeDocumentDropdown = () => {
+    setShowDocumentDropdown(false);
+    setSelectedDocumentType(null);
+    setSelectedDocumentTag(null);
+    setDocumentDescription("");
+    setSelectedFile(null);
+  };
+
   // Handle document upload
   const handleDocumentUpload = async () => {
     // Validate selections
@@ -1914,6 +1950,10 @@ const Profile = () => {
       formData.append('customerUuid', customerUuid);
       formData.append('documentTypeId', selectedDocumentType.id);
       formData.append('document', selectedFile);
+      formData.append("tag_id", selectedDocumentTag?.value || "");
+      formData.append("description", documentDescription.trim());
+      formData.append("created_user_type", "customer");
+      formData.append("created_by", customerUuid);
 
       console.log("📄 Uploading document:", {
         customerUuid,
@@ -1921,7 +1961,9 @@ const Profile = () => {
         documentTypeName: selectedDocumentType.name || selectedDocumentType.document_type,
         fileName: selectedFile.name,
         fileSize: selectedFile.size,
-        fileType: selectedFile.type
+        fileType: selectedFile.type,
+        created_user_type: "customer",
+        created_by: customerUuid,
       });
 
       // Make API call
@@ -1956,9 +1998,7 @@ const Profile = () => {
         setIsModalOpen(true);
 
         // Reset form
-        setShowDocumentDropdown(false);
-        setSelectedDocumentType(null);
-        setSelectedFile(null);
+        closeDocumentDropdown();
       } else {
         throw new Error(response.data.message || "Failed to upload document");
       }
@@ -1975,6 +2015,91 @@ const Profile = () => {
       setDocumentUploadLoading(false);
     }
   };
+
+  const handleOpenUpdateDocument = (doc) => {
+    if (documentTypes.length === 0) {
+      fetchDocumentTypes();
+    }
+    if (documentUploadTags.length === 0) {
+      dispatch(fetchDocumentUploadTags());
+    }
+
+    setUpdatingDocument(doc);
+    setUpdateDocTypeId(doc.documenttypeid ? String(doc.documenttypeid) : "");
+    const matchedTag =
+      toOpts(documentUploadTags).find(
+        (opt) => String(opt.value) === String(doc.tag_id)
+      ) || null;
+    setUpdateDocTag(matchedTag);
+    setUpdateDocDescription(doc.description || "");
+    setUpdateDocFile(null);
+  };
+
+  const handleUpdateDocumentSubmit = async () => {
+    if (!updatingDocument) return;
+
+    setUpdateDocLoading(true);
+    try {
+      const customerUuid = getCustomerUuid();
+      if (!customerUuid) {
+        throw new Error("Customer UUID not found. Please logout and login again.");
+      }
+
+      const formData = new FormData();
+      formData.append("customerUuid", customerUuid);
+      formData.append("documentTypeId", updateDocTypeId || updatingDocument.documenttypeid || "");
+      if (updateDocFile) {
+        formData.append("document", updateDocFile);
+      }
+      formData.append("tag_id", updateDocTag?.value || "");
+      formData.append("description", updateDocDescription.trim());
+      formData.append("doc_uuid", updatingDocument.uuid);
+      formData.append("updated_user_type", "customer");
+      formData.append("updated_by", customerUuid);
+
+      const response = await axios.post(
+        `${API_URL}/customers/update-document`,
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${authtoken}`,
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      if (response.data.status === "success") {
+        const refreshResponse = await axios.get(
+          `${API_URL}/customers/uploaded-documents/${customerUuid}`,
+          { headers: { Authorization: `Bearer ${authtoken}` } }
+        );
+        setUploadedDocuments(refreshResponse.data);
+
+        setModalData({
+          isOpen: true,
+          title: "Success",
+          message: "Document updated successfully!",
+          type: "success",
+        });
+        setIsModalOpen(true);
+        setUpdatingDocument(null);
+      } else {
+        throw new Error(response.data.message || "Failed to update document");
+      }
+    } catch (err) {
+      console.error("❌ Failed to update document:", err);
+      setModalData({
+        isOpen: true,
+        title: "Update Failed",
+        message: err.response?.data?.message || err.message || "Failed to update document. Please try again.",
+        type: "error",
+      });
+      setIsModalOpen(true);
+    } finally {
+      setUpdateDocLoading(false);
+    }
+  };
+
 
   const handleNewIdFileChange = (event) => {
     const file = event.target.files[0];
@@ -2720,7 +2845,7 @@ const Profile = () => {
           />
         ) : (
           <span className="text-sm font-medium text-gray-800 block py-2">
-            {displayProfileData[displayKey] || "N/A"}
+            {displayProfileData[displayKey] || current?.label || "N/A"}
           </span>
         )}
       </div>
@@ -2774,7 +2899,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/edit-business-information/${customerId}`)}
+                  onClick={() => navigate(`/edit-business-information/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -2984,8 +3109,8 @@ const Profile = () => {
                             {item.status ? (
                               <span
                                 className={`text-sm px-2 py-0.5 rounded-full ${item.status === "success"
-                                    ? "bg-green-100 text-green-800"
-                                    : "bg-gray-100 text-gray-800"
+                                  ? "bg-green-100 text-green-800"
+                                  : "bg-gray-100 text-gray-800"
                                   }`}
                               >
                                 {item.value || "N/A"}
@@ -3041,7 +3166,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/edit-responsible-person/${customerId}`)}
+                  onClick={() => navigate(`/edit-responsible-person/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3185,7 +3310,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/add-controller/${customerId}`)}
+                  onClick={() => navigate(`/add-controller/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3304,7 +3429,7 @@ const Profile = () => {
                         <motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
-                          onClick={() => navigate(`/edit-controller/${customerId}/${controller.controller_uuid}`)}
+                          onClick={() => navigate(`/edit-controller/${customerUuid}/${controller.controller_uuid}`)}
                           className={`flex-1 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                           style={headerColorProps.style}
                         >
@@ -3369,7 +3494,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/add-owner/${customerId}`)}
+                  onClick={() => navigate(`/add-owner/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3403,16 +3528,20 @@ const Profile = () => {
 
                     <div className="space-y-3">
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Full Name:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                          {owner.name || `${owner.first_name} ${owner.last_name}`.trim() || "N/A"}
+                          {owner.name ||
+                            `${owner.first_name || ""} ${owner.middle_name || ""} ${owner.last_name || ""}`
+                              .replace(/\s+/g, " ")
+                              .trim() ||
+                            "N/A"}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-start gap-2">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px] flex-shrink-0">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px] flex-shrink-0">
                           Email:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 min-w-0 break-words">
@@ -3421,16 +3550,18 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Phone:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
-                          {owner.mobile_number ? `${owner.mobile_number_country_code || ''} ${owner.mobile_number}` : "N/A"}
+                          {owner.mobile_number
+                            ? `${owner.mobile_number_country_code || ""} ${owner.mobile_number}`.trim()
+                            : "N/A"}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Date of Birth:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
@@ -3439,7 +3570,34 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Gender:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.gendername || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Nationality:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.nationality_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Resident Country:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.residentcountry_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Country:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
@@ -3448,7 +3606,178 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          State / Province:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.province || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          City:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.city || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Street Address 1:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                          {owner.street_address_1 || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.street_address_2 && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            Street Address 2:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                            {owner.street_address_2}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Apartment / Unit:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.apartment_unit || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ZIP / Postal Code:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.zip_code || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.ssn && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            SSN:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                            {formatSSN(owner.ssn)}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Tax ID Type:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 uppercase">
+                          {owner.tax_id_type_name || owner.tax_id_type_other || "N/A"}
+                        </span>
+                      </div>
+
+                      {owner.tax_id_type_name && owner.tax_id_type_other && (
+                        <div className="flex justify-between items-start">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                            Other Tax ID Type:
+                          </span>
+                          <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                            {owner.tax_id_type_other}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Tax ID:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.tax_id || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Document Type:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.id_document_type_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Document Number:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_id || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Issuing Country:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doccountry_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          ID Issuing State:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_state || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document Tag:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.document_upload_tag_name || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document Description:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 break-words">
+                          {owner.doc_description || "N/A"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
+                          Document File:
+                        </span>
+                        <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2">
+                          {owner.doc_file ? (
+                            <a
+                              href={owner.doc_file}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 hover:underline"
+                            >
+                              <FaEye className="w-3.5 h-3.5" />
+                              View Document
+                            </a>
+                          ) : (
+                            "N/A"
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           Owner Type:
                         </span>
                         <span className="text-sm font-medium text-gray-800 text-right flex-1 ml-2 capitalize">
@@ -3457,20 +3786,22 @@ const Profile = () => {
                       </div>
 
                       <div className="flex justify-between items-start">
-                        <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                        <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                           KYC Status:
                         </span>
-                        <span className={`text-sm font-medium px-2 py-1 rounded-full ${owner.kyc_status === 1
-                          ? "bg-green-100 text-green-800"
-                          : "bg-yellow-100 text-yellow-800"
-                          }`}>
+                        <span
+                          className={`text-sm font-medium px-2 py-1 rounded-full ${owner.kyc_status === 1
+                            ? "bg-green-100 text-green-800"
+                            : "bg-yellow-100 text-yellow-800"
+                            }`}
+                        >
                           {owner.kyc_status === 1 ? "Verified" : "Pending"}
                         </span>
                       </div>
 
                       {owner.needs_access_to_system === 1 && (
                         <div className="flex justify-between items-start">
-                          <span className="text-sm font-medium text-gray-600 min-w-[120px]">
+                          <span className="text-sm font-medium text-gray-600 min-w-[140px]">
                             System Access:
                           </span>
                           <span className="text-sm font-medium text-blue-600 bg-blue-100 px-2 py-1 rounded-full">
@@ -3485,7 +3816,7 @@ const Profile = () => {
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
-                        onClick={() => navigate(`/edit-owner/${customerId}/${owner.owner_uuid}`)}
+                        onClick={() => navigate(`/edit-owner/${customerUuid}/${owner.owner_uuid}`)}
                         className={`flex-1 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                         style={headerColorProps.style}
                       >
@@ -3543,13 +3874,14 @@ const Profile = () => {
               <div className="relative w-full sm:w-auto">
                 <motion.button
                   onClick={() => {
-                    if (!showDocumentDropdown) {
-                      fetchDocumentTypes();
-                    }
-                    setShowDocumentDropdown(!showDocumentDropdown);
                     if (showDocumentDropdown) {
-                      setSelectedDocumentType(null);
-                      setSelectedFile(null);
+                      closeDocumentDropdown();
+                    } else {
+                      fetchDocumentTypes();
+                      if (documentUploadTags.length === 0) {
+                        dispatch(fetchDocumentUploadTags());
+                      }
+                      setShowDocumentDropdown(true);
                     }
                   }}
                   whileHover={{ scale: 1.02 }}
@@ -3575,11 +3907,7 @@ const Profile = () => {
                     {/* Backdrop for mobile */}
                     <div
                       className="fixed inset-0 bg-black bg-opacity-50 z-40 sm:hidden"
-                      onClick={() => {
-                        setShowDocumentDropdown(false);
-                        setSelectedDocumentType(null);
-                        setSelectedFile(null);
-                      }}
+                      onClick={closeDocumentDropdown}
                     ></div>
 
                     <motion.div
@@ -3593,11 +3921,7 @@ const Profile = () => {
 
                       {/* Close button for mobile */}
                       <button
-                        onClick={() => {
-                          setShowDocumentDropdown(false);
-                          setSelectedDocumentType(null);
-                          setSelectedFile(null);
-                        }}
+                        onClick={closeDocumentDropdown}
                         className="absolute top-3 right-3 p-1.5 hover:bg-gray-100 rounded-full transition-colors sm:hidden"
                       >
                         <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3644,6 +3968,36 @@ const Profile = () => {
                           )}
                         </div>
 
+                        {/* Document Tag Selection */}
+                        <div className="mb-4">
+                          <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                            Document Tag
+                          </label>
+                          <Select
+                            options={toOpts(documentUploadTags)}
+                            value={selectedDocumentTag}
+                            onChange={(option) => setSelectedDocumentTag(option)}
+                            placeholder="Select document tag"
+                            isSearchable
+                            isClearable
+                            classNamePrefix="react-select"
+                          />
+                        </div>
+
+                        {/* Document Description */}
+                        <div className="mb-4">
+                          <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                            Description
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={documentDescription}
+                            onChange={(e) => setDocumentDescription(e.target.value)}
+                            placeholder="Enter document description"
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
+                        </div>
+
                         {/* File Upload */}
                         <div className="mb-4">
                           <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
@@ -3688,11 +4042,7 @@ const Profile = () => {
                         {/* Action Buttons */}
                         <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 justify-end">
                           <button
-                            onClick={() => {
-                              setShowDocumentDropdown(false);
-                              setSelectedDocumentType(null);
-                              setSelectedFile(null);
-                            }}
+                            onClick={closeDocumentDropdown}
                             className="px-4 py-2.5 sm:py-2 text-sm text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors w-full sm:w-auto"
                           >
                             Cancel
@@ -3779,20 +4129,30 @@ const Profile = () => {
                             </span>
                           </div>
                         )}
-
-                        {doc.file_path && (
-                          <div className="pt-2">
+                        <div className="pt-2 flex items-center justify-between gap-3 border-t border-gray-100">
+                          {doc.file_path ? (
                             <a
                               href={doc.file_path}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center text-blue-600 hover:text-blue-800 text-xs sm:text-sm font-medium transition-colors"
                             >
-                              <FaFileAlt className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
-                              View Document
+                              <FaEye className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                              View
                             </a>
-                          </div>
-                        )}
+                          ) : (
+                            <span />
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenUpdateDocument(doc)}
+                            className="inline-flex items-center text-emerald-600 hover:text-emerald-800 text-xs sm:text-sm font-medium transition-colors"
+                          >
+                            <FaEdit className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                            Update
+                          </button>
+                        </div>
                       </div>
                     </motion.div>
                   ))}
@@ -3840,8 +4200,30 @@ const Profile = () => {
     }
   };
 
+  const isInitialProfilePending =
+    !profileData &&
+    !profileError &&
+    !hasAttemptedProfileFetch.current &&
+    Boolean(bearertoken && customerId);
+
+  const isPageLoading =
+    profileLoading ||
+    isInitialProfilePending ||
+    countriesLoading ||
+    chargesLoading ||
+    (!profileError &&
+      Boolean(profileData) &&
+      (additionalDataLoading ||
+        gendersNationalitiesLoading ||
+        (isIndividualAccount
+          ? occupationsLoading ||
+          !occupationsLoaded ||
+          !extraKycLoaded ||
+          idDocumentTypesLoading
+          : !initialTabLoaded)));
+
   // =============== LOADING STATE ===============
-  if (profileLoading) {
+  if (isPageLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="flex flex-col items-center">
@@ -4443,6 +4825,191 @@ const Profile = () => {
               ) : (
                 <p className="text-gray-500 text-sm">No document available.</p>
               )}
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Update Document Modal */}
+      {updatingDocument && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-xl shadow-xl max-w-md w-full p-6"
+          >
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-gray-800">
+                Update Document
+              </h3>
+              <button
+                onClick={() => setUpdatingDocument(null)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <FaTimesCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Document Type
+                </label>
+                <select
+                  value={updateDocTypeId}
+                  onChange={(e) => setUpdateDocTypeId(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                >
+                  <option value="">Select document type</option>
+                  {documentTypes.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Document Tag
+                </label>
+                <Select
+                  options={toOpts(documentUploadTags)}
+                  value={updateDocTag}
+                  onChange={(opt) => setUpdateDocTag(opt)}
+                  placeholder="Select document tag"
+                  isSearchable
+                  isClearable
+                  classNamePrefix="react-select"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={updateDocDescription}
+                  onChange={(e) => setUpdateDocDescription(e.target.value)}
+                  placeholder="Enter document description"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5">
+                  Document File
+                </label>
+
+                {updatingDocument.file_path && !updateDocFile ? (
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FaFileAlt className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                      <span className="text-xs sm:text-sm text-gray-700 truncate">
+                        {decodeURIComponent(
+                          updatingDocument.file_path.split("/").pop().replace(/^\d+_/, "")
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <a
+                        href={updatingDocument.file_path}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-medium text-blue-600 hover:text-blue-800 px-2 py-1 rounded hover:bg-blue-50 transition-colors"
+                      >
+                        View
+                      </a>
+                      <label
+                        htmlFor="update-doc-file-input"
+                        className="text-xs font-medium text-emerald-600 hover:text-emerald-800 px-2 py-1 rounded hover:bg-emerald-50 cursor-pointer transition-colors"
+                      >
+                        Replace
+                      </label>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FaCheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                      <span className="text-xs sm:text-sm text-gray-800 truncate">
+                        {updateDocFile ? updateDocFile.name : "Select a file"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <label
+                        htmlFor="update-doc-file-input"
+                        className="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                      >
+                        {updateDocFile ? "Change" : "Browse"}
+                      </label>
+                      {updatingDocument.file_path && (
+                        <button
+                          type="button"
+                          onClick={() => setUpdateDocFile(null)}
+                          className="text-xs font-medium text-gray-500 hover:text-gray-700"
+                        >
+                          Keep Current
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <input
+                  id="update-doc-file-input"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      if (file.size > 10 * 1024 * 1024) {
+                        setModalData({
+                          isOpen: true,
+                          title: "File Too Large",
+                          message: "Please upload a file smaller than 10MB.",
+                          type: "error",
+                        });
+                        setIsModalOpen(true);
+                        e.target.value = "";
+                        return;
+                      }
+                      setUpdateDocFile(file);
+                    }
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => setUpdatingDocument(null)}
+                className="px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleUpdateDocumentSubmit}
+                disabled={updateDocLoading}
+                className={`px-4 py-2 text-sm text-white rounded-lg transition-colors flex items-center gap-2 ${headerColorProps.className}`}
+                style={headerColorProps.style}
+              >
+                {updateDocLoading ? (
+                  <>
+                    <RingLoader size={16} color="#ffffff" />
+                    <span>Updating...</span>
+                  </>
+                ) : (
+                  "Update"
+                )}
+              </button>
             </div>
           </motion.div>
         </div>
@@ -5068,7 +5635,11 @@ const Profile = () => {
                           )
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.occupation_name || "N/A"}
+                            {displayProfileData.occupation_name ||
+                              occupations.find(
+                                (o) => String(o.id) === String(displayProfileData.occupation_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>
@@ -5172,7 +5743,11 @@ const Profile = () => {
                           )
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.id_document_type_name || "N/A"}
+                            {displayProfileData.id_document_type_name ||
+                              idDocumentTypes.find(
+                                (t) => String(t.id) === String(displayProfileData.id_document_type_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>
@@ -5228,7 +5803,13 @@ const Profile = () => {
                           />
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.id_document_type_country_name || "N/A"}
+                            {displayProfileData.id_document_type_country_name ||
+                              reduxCountries?.find(
+                                (c) =>
+                                  String(c.id) ===
+                                  String(displayProfileData.id_document_type_country_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>

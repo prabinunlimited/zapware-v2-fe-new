@@ -19,7 +19,7 @@ const isCancellationError = (payload) => {
 
 const getFxSignature = () => {
   const isWhiteLabelled = localStorage.getItem("iswhitelabelledpartner");
-  console.log("headerslice isWhiteLabelled",isWhiteLabelled);
+  console.log("headerslice isWhiteLabelled", isWhiteLabelled);
   const partnerId =
     isWhiteLabelled === "1"
       ? localStorage.getItem("whitelabelledpartnerid") || "9"
@@ -67,40 +67,87 @@ export const fetchUserProfile = createAsyncThunk(
   "header/fetchUserProfile",
   async ({ customerId, bearertoken }, { rejectWithValue }) => {
     try {
-      if (!bearertoken || !customerId)
-        throw new Error("Missing token or customer ID");
+      const customerUuid = localStorage.getItem("customer_uuid");
 
-      const response = await api.get(`/customers/${customerId}/profile`, {
+      if (!bearertoken || !customerUuid)
+        throw new Error("Missing token or customer UUID");
+
+      const response = await api.get(`/customers/get-profile/${customerUuid}`, {
         headers: { Authorization: `Bearer ${bearertoken}` },
         timeout: 30000, // ✅ increased from 10000
       });
 
       // ✅ Silently cancelled (Header duplicate) — return null, not an error
       if (response?.__cancelled) return null;
-
       if (response.data.status === "success") {
-        const profile = response.data.profile;
-        // ✅ Store profile image in localStorage
-        if (profile.profile_image) {
-          localStorage.setItem('profilePicture', profile.profile_image);
+        const rawProfile = response.data.profile || response.data.data;
+        if (!rawProfile) {
+          throw new Error("Profile object missing in API response");
         }
-        
-        // Store other user details
-        localStorage.setItem("firstName", profile.first_name);
-        localStorage.setItem("lastName", profile.last_name);
-        localStorage.setItem("middleName", profile.middle_name || "");
-        
-        localStorage.setItem("firstName", profile.first_name);
-        localStorage.setItem("lastName", profile.last_name);
+
+        const profile = {
+          ...rawProfile,
+          gender_id: rawProfile.gender_id ?? rawProfile.gender ?? "",
+          country_id: rawProfile.country_id ?? rawProfile.country ?? "",
+          country_name:
+            rawProfile.country_name ?? rawProfile.responsiblecountryname ?? "",
+          resident_country_id:
+            rawProfile.resident_country_id ?? rawProfile.resident_country ?? "",
+          nationality_id:
+            rawProfile.nationality_id ?? rawProfile.nationality ?? "",
+          nationality:
+            rawProfile.nationalityname ?? rawProfile.nationality ?? "",
+          dob: rawProfile.dob ? rawProfile.dob.replace(/\//g, "-") : "",
+          occupation_id:
+            rawProfile.occupation_id ?? rawProfile.occupation ?? "",
+          id_document_type_id:
+            rawProfile.id_document_type_id ?? rawProfile.document_id ?? "",
+          id_document_number:
+            rawProfile.id_document_number ?? rawProfile.identityNumber ?? "",
+          id_document_type_country_id:
+            rawProfile.id_document_type_country_id ??
+            rawProfile.identityCountry ??
+            "",
+          id_document_issue_date:
+            rawProfile.id_document_issue_date ?? rawProfile.issueDate ?? "",
+          id_document_expiry_date:
+            rawProfile.id_document_expiry_date ?? rawProfile.expiryDate ?? "",
+          active_status:
+            rawProfile.active_status === 1
+              ? "Active"
+              : rawProfile.active_status === 0
+                ? "Inactive"
+                : rawProfile.active_status,
+          kyc_status:
+            rawProfile.kyc_status === 1
+              ? "Completed"
+              : rawProfile.kyc_status === 0
+                ? "Pending"
+                : rawProfile.kyc_status,
+          tax_id_type_name:
+            rawProfile.tax_id_type_name ?? rawProfile.tax_id_type_other ?? "",
+        };
+
+        if (profile.profile_image) {
+          localStorage.setItem("profilePicture", profile.profile_image);
+        }
+
+        localStorage.setItem("firstName", profile.first_name || "");
+        localStorage.setItem("lastName", profile.last_name || "");
         localStorage.setItem("middleName", profile.middle_name || "");
         localStorage.setItem("countryId", profile.country_id ?? "");
         return profile;
-      } else {
-        throw new Error("Failed to fetch profile - non-success status");
+      }
+      else {
+        throw new Error(response.data.message || "Failed to fetch profile");
       }
     } catch (error) {
       console.error("❌ fetchUserProfile error:", error);
+      return rejectWithValue(
+        error.response?.data?.message || error.message || "Failed to fetch profile"
+      );
     }
+
   }
 );
 
@@ -250,7 +297,7 @@ const headerSlice = createSlice({
       state.fetchStatus = { fx: "idle", profile: "idle", charges: "idle" };
     },
     resetHeaderState: () => initialState,
-    clearApiCache: () => {},
+    clearApiCache: () => { },
     forceRefreshProfile: (state) => {
       state.fetchStatus.profile = "idle";
       state.profileData = null;
@@ -303,11 +350,11 @@ const headerSlice = createSlice({
         state.profileLoading = false;
         state.profileError = null;
 
-         // ✅ ADD THIS: Cache customer type in localStorage
-         const customerType = state.profileData?.customer_type;
-         if (customerType) {
-           localStorage.setItem('customer_type', customerType);
-         }
+        // ✅ ADD THIS: Cache customer type in localStorage
+        const customerType = state.profileData?.customer_type;
+        if (customerType) {
+          localStorage.setItem('customer_type', customerType);
+        }
 
         if (action.payload !== null) {
           console.log(

@@ -495,8 +495,8 @@ const authSlice = createSlice({
       state.error = null;
 
       setLocalStorageItem("authtoken", token);
-      setLocalStorageItem("authcustomer_id", customerId);
-    },
+      setLocalStorageItem("bearertoken", token);
+      setLocalStorageItem("authcustomer_id", customerId);    },
 
     // ===================== OPTIMIZED STATE SYNC =====================
     syncLocalStorageState: (state) => {
@@ -1057,6 +1057,7 @@ const authSlice = createSlice({
           sessionStorage.removeItem("temp_auth_data");
 
           setLocalStorageItem("authtoken", payload.token);
+          setLocalStorageItem("bearertoken", payload.token);
           setLocalStorageItem(
             "authcustomer_id",
             payload.customer_id.toString()
@@ -1152,6 +1153,7 @@ const authSlice = createSlice({
           };
 
           setLocalStorageItem("authtoken", token);
+          setLocalStorageItem("bearertoken", token);
           setLocalStorageItem("authcustomer_id", customer_id.toString());
           setLocalStorageItem("kyc_status", kyc_status);
           setLocalStorageItem("bank_approve_status", bank_approve_status);
@@ -1220,6 +1222,7 @@ const authSlice = createSlice({
               action.payload.data.isRemittanceOnlyCustomer || false,
           };
           setLocalStorageItem("authtoken", action.payload.data.token);
+          setLocalStorageItem("bearertoken", action.payload.data.token);
           setLocalStorageItem(
             "authcustomer_id",
             action.payload.data.customer_id

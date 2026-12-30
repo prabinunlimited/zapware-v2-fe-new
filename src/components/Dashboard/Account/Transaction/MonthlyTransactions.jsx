@@ -150,7 +150,8 @@ const AnimatedStatCard = ({ title, value, icon: Icon, color, delay }) => (
 const MonthlyTransactions = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { customerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
 
   // Local UI State
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -160,7 +161,7 @@ const MonthlyTransactions = () => {
 
   // Generate year options dynamically (will update when year changes)
   const yearOptions = useMemo(() => generateYearOptions(), []);
-  
+
   // Optional: Add effect to update year options when year changes (for real-time updates)
   useEffect(() => {
     // You can add a timer to check if year has changed, but it's not necessary
@@ -173,7 +174,7 @@ const MonthlyTransactions = () => {
         window.location.reload(); // Simple reload to get new years
       }
     }, 60000); // Check every minute (adjust as needed)
-    
+
     return () => clearInterval(interval);
   }, [yearOptions]);
 
@@ -212,7 +213,9 @@ const MonthlyTransactions = () => {
 
   // Fetch data on mount or customerId change
   useEffect(() => {
-    fetchData();
+    if (customerId) {
+      fetchData();
+    }
   }, [dispatch, customerId]);
 
   const fetchData = async () => {
@@ -601,9 +604,9 @@ const MonthlyTransactions = () => {
                               </h4>
                               <p className="text-gray-400 mt-1 max-w-sm text-center">
                                 {searchTerm ||
-                                selectedCurrency ||
-                                selectedMonth ||
-                                selectedYear
+                                  selectedCurrency ||
+                                  selectedMonth ||
+                                  selectedYear
                                   ? "Adjust filters to see more results"
                                   : "No monthly statements available"}
                               </p>
@@ -611,13 +614,13 @@ const MonthlyTransactions = () => {
                                 selectedCurrency ||
                                 selectedMonth ||
                                 selectedYear) && (
-                                <button
-                                  onClick={clearFilters}
-                                  className="mt-4 text-blue-600 hover:text-blue-800 font-medium"
-                                >
-                                  Reset filters
-                                </button>
-                              )}
+                                  <button
+                                    onClick={clearFilters}
+                                    className="mt-4 text-blue-600 hover:text-blue-800 font-medium"
+                                  >
+                                    Reset filters
+                                  </button>
+                                )}
                             </motion.div>
                           </td>
                         </tr>

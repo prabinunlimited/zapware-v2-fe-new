@@ -8,19 +8,20 @@ const API_URL = import.meta.env.VITE_API_URL;
 export const fetchCustomerProfile = createAsyncThunk(
   "navigateSection/fetchCustomerProfile",
   async (customerId, { rejectWithValue }) => {
-    console.log(`📡 fetchCustomerProfile called for customer: ${customerId}`);
+    const customerUuid = localStorage.getItem("customer_uuid");
+    console.log(`📡 fetchCustomerProfile called for customer UUID: ${customerUuid}`);
 
     try {
       const authtoken = localStorage.getItem("authtoken");
 
-      if (!authtoken) {
-        console.error("❌ No authentication token found");
-        throw new Error("No authentication token found");
+      if (!authtoken || !customerUuid) {
+        console.error("❌ Missing authentication token or customer UUID");
+        throw new Error("Missing authentication token or customer UUID");
       }
 
       console.log(`🔑 Using auth token: ${authtoken.substring(0, 10)}...`);
 
-      const response = await api.get(`/customers/${customerId}/profile`, {
+      const response = await api.get(`/customers/get-profile/${customerUuid}`, {
         headers: {
           Authorization: `Bearer ${authtoken}`,
           "Content-Type": "application/json",
@@ -254,13 +255,13 @@ const navigateSectionSlice = createSlice({
         state.hasFetchedProfile = true;
         state.fetchError = null;
 
-        if (action.payload.status === "success" && action.payload.profile) {
-          const activeStatus = action.payload.profile.active_status;
-          // ✅ Check both possible field names
+        const profileObj = action.payload.profile || action.payload.data;
+        if (action.payload.status === "success" && profileObj) {
+          const activeStatus = profileObj.active_status;
           const bankStatus =
             action.payload.bank_account_approved_status ||
-            action.payload.profile.bank_approve_status ||
-            action.payload.profile.bank_account_approved_status ||
+            profileObj.bank_approve_status ||
+            profileObj.bank_account_approved_status ||
             "0";
 
           console.log(`👤 Customer status: ${activeStatus}`);

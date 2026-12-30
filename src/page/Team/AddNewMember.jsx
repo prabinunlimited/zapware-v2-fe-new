@@ -44,7 +44,10 @@ const AddTeamMember = () => {
   const bearertoken = localStorage.getItem("bearertoken");
   const authtoken = localStorage.getItem("authtoken");
   const API_URL = import.meta.env.VITE_API_URL;
-  const { customerId, staffId } = useParams();
+  const { customerUuid: paramCustomerUuid, staffId } = useParams();
+  const customerUuid =
+    paramCustomerUuid || localStorage.getItem("customer_uuid");
+  const customerId = localStorage.getItem("authcustomer_id");
   const location = useLocation();
   const isEditMode = !!staffId;
   const [fetchingMember, setFetchingMember] = useState(false);
@@ -52,7 +55,7 @@ const AddTeamMember = () => {
   // Redux state and actions
   const { roles, loading, error, success, showPopup } = useTeamMemberState();
   const { loadRoles, createTeamMember, updateTeamMember, resetError, resetSuccess, updateShowPopup } =
-  useTeamMemberActions();
+    useTeamMemberActions();
 
   // Use the partner config hook
   const config = usePartnerConfig(authtoken);
@@ -162,7 +165,7 @@ const AddTeamMember = () => {
 
       // Navigate back to team list after a short delay
       setTimeout(() => {
-        navigate(`/team/${customerId}`);
+        navigate(`/team/${customerUuid}`);
       }, 1500);
     }
   }, [success, navigate, customerId, formik, resetSuccess, isEditMode]); // Added isEditMode to depend
@@ -222,12 +225,12 @@ const AddTeamMember = () => {
         });
       } else {
         toast.error("Failed to fetch member details");
-        navigate(`/team/${customerId}`);
+        navigate(`/team/${customerUuid}`);
       }
     } catch (error) {
       console.error("Error fetching member:", error);
       toast.error("Error loading member data");
-      navigate(`/team/${customerId}`);
+      navigate(`/team/${customerUuid}`);
     } finally {
       setFetchingMember(false);
     }
@@ -323,7 +326,7 @@ const AddTeamMember = () => {
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => navigate(`/team/${customerId}`)}
+              onClick={() => navigate(`/team/${customerUuid}`)}
               className={`text-white px-6 py-3 rounded-xl shadow-lg font-semibold flex items-center gap-3 min-w-[140px] justify-center ${headerColorProps.className}`}
             >
               <FaUsers className="text-lg" />
@@ -348,8 +351,8 @@ const AddTeamMember = () => {
               >
                 <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
                 <p className="text-gray-700 font-medium">
-                  {isSubmitting ? (isEditMode ? "Updating team member..." :"Adding team member...")
-                   :  "Loading..."}
+                  {isSubmitting ? (isEditMode ? "Updating team member..." : "Adding team member...")
+                    : "Loading..."}
                 </p>
               </motion.div>
             </motion.div>
@@ -388,7 +391,7 @@ const AddTeamMember = () => {
               Member Information
             </h2>
             <p className="text-blue-100 mt-1">
-             {isEditMode ? "Fill in details below to edit a team member" : "Fill in the details below to create a new team member"}
+              {isEditMode ? "Fill in details below to edit a team member" : "Fill in the details below to create a new team member"}
             </p>
           </div>
 

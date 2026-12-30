@@ -233,9 +233,20 @@ export const validateInstitutionStep = createAsyncThunk(
   "institution/validateStep",
   async (data, { rejectWithValue }) => {
     try {
+      const hasFile =
+        Array.isArray(data?.owner_details) &&
+        data.owner_details.some((owner) => owner?.owner_doc_file instanceof File);
+
       const response = await api.post(
         "/customers/validate-institution-onboarding",
         data,
+        hasFile
+          ? {
+              headers: {
+                "Content-Type": "multipart/form-data",
+              },
+            }
+          : undefined,
       );
       return response.data;
     } catch (error) {

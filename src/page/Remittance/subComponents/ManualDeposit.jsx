@@ -104,7 +104,12 @@ const ManualDeposit = ({
 }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { customerId: paramCustomerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerId =
+    localStorage.getItem("authcustomer_id") ||
+    localStorage.getItem("customerId");
+  const customerUuid =
+    paramCustomerUuid || localStorage.getItem("customer_uuid");
 
   const allBeneficiaries = useSelector(selectBeneficiaries);
   const beneficiariesLoading = useSelector(selectBeneficiariesLoading);
@@ -142,9 +147,6 @@ const ManualDeposit = ({
 
   // FETCH BENEFICIARIES ON MOUNT
   useEffect(() => {
-    const customerId =
-      paramCustomerId || localStorage.getItem("customerId") || "1720";
-
     if (
       customerId &&
       !beneficiariesFetched &&
@@ -166,7 +168,7 @@ const ManualDeposit = ({
     }
   }, [
     dispatch,
-    paramCustomerId,
+    customerId,
     beneficiariesFetched,
     beneficiariesLoading,
   ]);
@@ -419,8 +421,7 @@ const ManualDeposit = ({
         // Wait for the bank fetch to complete
         const result = await dispatch(
           fetchBeneficiaryBanks({
-            customerId:
-              paramCustomerId || localStorage.getItem("customerId"),
+            customerId,
             beneficiaryId: selectedOption.id,
           })
         ).unwrap();
@@ -491,7 +492,7 @@ const ManualDeposit = ({
       payoutMethodOptions,
       findMatchingOption,
       beneficiaryBanks,
-      paramCustomerId,
+      customerId,
     ]
   );
 
@@ -549,7 +550,6 @@ const ManualDeposit = ({
 
   // Add New Beneficiary button
   const handleAddNewBeneficiary = () => {
-    const customerId = paramCustomerId || localStorage.getItem("authcustomer_id") || localStorage.getItem("customerId");
     console.log("➕ Navigating to add beneficiary from ManualDeposit");
 
     setIsNavigatingToAdd(true);
@@ -562,14 +562,14 @@ const ManualDeposit = ({
       console.warn("⚠️ onSaveRemittanceState is not available!");
     }
 
-    navigate(`/addbeneficiary/${customerId}`, {
+    navigate(`/addbeneficiary/${customerUuid}`, {
       state: {
-        returnTo: `/remittance/${customerId}`,
+        returnTo: `/remittance/${customerUuid}`,
         returnStep: 2,
         returnToStep: 2,
         preserveRemittanceState: true,
         from: "remittance",
-        cancelReturnTo: `/remittance/${customerId}`,
+        cancelReturnTo: `/remittance/${customerUuid}`,
         cancelStep: 2
       }
     });

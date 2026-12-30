@@ -34,6 +34,9 @@ const ProtectedRoute = () => {
   const routeParams = useParams();
   const routeCustomerId = routeParams.customerId;
 
+  const routeCustomerUuid = routeParams.customerUuid;
+  const storedCustomerUuid = localStorage.getItem("customer_uuid");
+
   // State for mobile menu
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
@@ -45,15 +48,16 @@ const ProtectedRoute = () => {
     const partnerId = localStorage.getItem("whitelabelledpartnerid");
     const REMITTANCE_ONLY_PARTNER_IDS = ["4", "8"];
     const isRemittancePartner = REMITTANCE_ONLY_PARTNER_IDS.includes(partnerId);
-
+    
     return isRemittanceOnlyCustomer || isRemittancePartner;
   };
 
   // Helper function to get the correct homepage path
-  const getHomepagePath = (customerId) => {
+  const getHomepagePath = () => {
+    const customerUuid = localStorage.getItem("customer_uuid") 
     return shouldRedirectToRemittanceHome()
-      ? `/homeremit/${customerId}`
-      : `/home/${customerId}`;
+      ? `/homeremit/${customerUuid}`
+      : `/home/${customerUuid}`;
   };
 
   // Handle window resize
@@ -142,13 +146,17 @@ const ProtectedRoute = () => {
   if (location.pathname.includes("/undefined/")) {
     const correctedPath = location.pathname.replace(
       "/undefined/",
-      `/${customerId}/`,
+      `/${storedCustomerUuid || customerId}/`,
     );
     return <Navigate to={correctedPath} replace />;
   }
 
-  // Validate route customerId matches stored customerId
-  if (routeCustomerId && routeCustomerId !== customerId?.toString()) {
+  // Add: Validate route customerUuid matches stored customer_uuid
+  if (
+    routeCustomerUuid &&
+    storedCustomerUuid &&
+    routeCustomerUuid !== storedCustomerUuid
+  ) {
     const redirectPath = getHomepagePath(customerId);
     return <Navigate to={redirectPath} replace />;
   }

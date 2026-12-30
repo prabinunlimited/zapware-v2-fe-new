@@ -255,7 +255,7 @@ const balanceVariants = {
 const AccountSummary = React.memo(({ textColor, onCurrencyChange, externalTransactions, externalLoading, externalError, isRemittanceOnlyCustomer, onRefreshTransactions }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { customerId } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
   const { navigateToBankLetter } = useBankLetter();
 
   useTokenSync();

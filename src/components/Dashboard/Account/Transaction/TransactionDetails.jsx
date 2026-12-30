@@ -33,8 +33,9 @@ import * as XLSX from "xlsx";
 import { useTransactionData } from "../../../../hooks/transactionHooks";
 
 const TransactionDetails = React.memo(
-  ({ customerId, selectedCurrencyCode, onTransactionComplete, externalTransactions, externalLoading,externalError, onRefresh, isRemittanceOnlyCustomer }) => {
+  ({ customerId, selectedCurrencyCode, onTransactionComplete, externalTransactions, externalLoading, externalError, onRefresh, isRemittanceOnlyCustomer }) => {
     const navigate = useNavigate();
+    const customerUuid = localStorage.getItem("customer_uuid");
 
     // ✅ USE TRANSACTION HOOK (working as before)
     const { transactions, loading, error, fetchTransactions, forceRefresh } =
@@ -75,23 +76,23 @@ const TransactionDetails = React.memo(
         console.log("⏳ TransactionDetails: Missing required params, skipping fetch");
         return;
       }
-    
+
       // ✅ CRITICAL FIX: Don't fetch if we've already attempted for this currency
       if (fetchAttemptedRef.current && lastCurrencyRef.current === selectedCurrencyCode) {
         console.log("📊 TransactionDetails: Already attempted fetch for", selectedCurrencyCode);
         return;
       }
-    
+
       // Skip if already loading
       if (finalLoading) {
         console.log("⏳ TransactionDetails: Already loading transactions");
         return;
       }
-    
+
       // ✅ FIXED: Fetch only once per currency, regardless of transaction count
       if (!finalLoading && !fetchAttemptedRef.current) {
         console.log("🚀 TransactionDetails: Fetching transactions for", selectedCurrencyCode);
-        
+
         fetchTransactions(customerId, selectedCurrencyCode);
         fetchAttemptedRef.current = true;
         initialLoadDoneRef.current = true;
@@ -184,12 +185,12 @@ const TransactionDetails = React.memo(
         setTransactionCompletionNotified(true);
         onTransactionComplete(false);
       }
-      }, [
-        finalTransactions,
-        onTransactionComplete,
-        finalLoading,
-        transactionCompletionNotified,
-      ]);
+    }, [
+      finalTransactions,
+      onTransactionComplete,
+      finalLoading,
+      transactionCompletionNotified,
+    ]);
 
     // Utility functions
     const formatDate = useCallback((dateString) => {
@@ -292,7 +293,7 @@ const TransactionDetails = React.memo(
         }
         return;
       }
-    
+
       // For regular customers, use internal logic
       if (
         !customerId ||
@@ -302,16 +303,16 @@ const TransactionDetails = React.memo(
         console.warn("TransactionDetails: Cannot refresh - missing params");
         return;
       }
-    
+
       console.log(
         "🔄 TransactionDetails: Manual refresh triggered for",
         selectedCurrencyCode,
       );
-    
+
       // Reset tracking refs
       initialLoadDoneRef.current = false;
       setTransactionCompletionNotified(false);
-    
+
       // Force refresh using the hook's forceRefresh function
       forceRefresh(customerId, selectedCurrencyCode);
     }, [customerId, selectedCurrencyCode, forceRefresh, isRemittanceOnlyCustomer, onRefresh]);
@@ -982,7 +983,7 @@ const TransactionDetails = React.memo(
             <div className="py-2">
               <button
                 onClick={() => {
-                  navigate(`/monthlytransactions/${customerId}`);
+                  navigate(`/monthlytransactions/${customerUuid}`);
                   setIsMobileMenuOpen(false);
                 }}
                 className="w-full flex items-center gap-3 px-4 py-3 hover:bg-blue-50 text-left transition-colors"
@@ -1000,7 +1001,7 @@ const TransactionDetails = React.memo(
 
               <button
                 onClick={() => {
-                  navigate(`/alltransactions/${customerId}`);
+                  navigate(`/alltransactions/${customerUuid}`);
                   setIsMobileMenuOpen(false);
                 }}
                 className="w-full flex items-center gap-3 px-4 py-3 hover:bg-purple-50 text-left transition-colors"
@@ -1301,7 +1302,7 @@ const TransactionDetails = React.memo(
                   transition-all duration-300 flex items-center justify-center gap-2 
                   min-w-0 md:min-w-[180px] text-gray-700 text-xs md:text-sm font-medium"
                 title="View Monthly Transactions"
-                onClick={() => navigate(`/monthlytransactions/${customerId}`)}
+                onClick={() => navigate(`/monthlytransactions/${customerUuid}`)}
               >
                 <FaCalendarAlt className="w-3 h-3 md:w-4 md:h-4 text-current" />
                 <span className="hidden md:inline text-current">
@@ -1316,7 +1317,7 @@ const TransactionDetails = React.memo(
                   transition-all duration-300 flex items-center justify-center gap-2 
                   min-w-0 md:min-w-[180px] text-gray-700 text-xs md:text-sm font-medium"
                 title="View All Transactions"
-                onClick={() => navigate(`/alltransactions/${customerId}`)}
+                onClick={() => navigate(`/alltransactions/${customerUuid}`)}
               >
                 <FaListAlt className="w-3 h-3 md:w-4 md:h-4 text-current" />
                 <span className="hidden md:inline text-current">

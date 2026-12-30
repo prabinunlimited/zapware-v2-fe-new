@@ -72,7 +72,10 @@ const getCurrentUser = () => {
 };
 
 function CustomerSupport() {
-  const { customerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerUuid =
+    paramCustomerUuid ||
+    localStorage.getItem("customer_uuid")
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -290,7 +293,7 @@ function CustomerSupport() {
   };
 
   const handleEmailClick = () => {
-    window.location.href = `mailto:${partnerInfo.support_email}?subject=Support Request - Customer ID: ${localStorage.getItem('customerUuid') || customerId}`;
+    window.location.href = `mailto:${partnerInfo.support_email}?subject=Support Request - Customer ID: ${customerUuid}`;
   };
 
   const handlePhoneClick = () => {
@@ -371,14 +374,14 @@ function CustomerSupport() {
       currentTicket.uuid ||
       currentTicket.id ||
       currentTicket.ticket_id;
-  
+
     if (!ticketId) {
       showAlert("error", "Error", "Invalid ticket ID");
       return;
     }
-  
+
     const { userType, userUuid } = getCurrentUser();
-  
+
     const result = await dispatch(
       deleteTicket({
         ticketId,
@@ -390,7 +393,7 @@ function CustomerSupport() {
         },
       })
     );
-  
+
     if (deleteTicket.fulfilled.match(result)) {
       setShowDeleteConfirm(false);
       setShowTicketModal(false);
@@ -402,7 +405,7 @@ function CustomerSupport() {
       console.log("❌ Delete did NOT match fulfilled:", result); // ADD
     }
   };
-  
+
   const handleCancelDelete = () => {
     setShowDeleteConfirm(false);
   };

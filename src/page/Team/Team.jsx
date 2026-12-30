@@ -21,13 +21,15 @@ import { usePartnerConfig } from "../../hooks/usePartnerConfig";
 import { useTeamActions, useTeamState } from "./Hooks/useTeamActions";
 
 const Team = () => {
-  const { customerId: urlCustomerId } = useParams();
+  const { customerUuid: urlCustomerUuid } = useParams();
   const navigate = useNavigate();
-  
-  // Get customerId from URL or localStorage
-  const customerId = urlCustomerId && urlCustomerId !== "undefined" && urlCustomerId !== "null" 
-    ? urlCustomerId 
-    : localStorage.getItem("customerId");
+
+  const customerUuid =
+    urlCustomerUuid && urlCustomerUuid !== "undefined" && urlCustomerUuid !== "null"
+      ? urlCustomerUuid
+      : localStorage.getItem("customer_uuid");
+
+  const customerId = localStorage.getItem("authcustomer_id");
 
   // Redux state and actions
   const { teamMembers, loading, deletingId, isInitialized, error } =
@@ -65,13 +67,6 @@ const Team = () => {
   const textColorProps = getTextColorStyle();
   const headerColorProps = getHeaderColorStyle();
 
-  // Store customerId in localStorage when valid
-  useEffect(() => {
-    if (customerId && customerId !== "undefined" && customerId !== "null") {
-      localStorage.setItem("customerId", customerId);
-    }
-  }, [customerId]);
-
   // Validate customerId and load team members
   useEffect(() => {
     if (!authToken) {
@@ -106,18 +101,16 @@ const Team = () => {
   }, [error, resetError]);
 
   const handleAddMember = useCallback(() => {
-    const validCustomerId = customerId || localStorage.getItem("customerId");
-    
-    if (!validCustomerId || validCustomerId === "undefined" || validCustomerId === "null") {
+    if (!customerUuid || customerUuid === "undefined" || customerUuid === "null") {
       toast.error("Customer ID is missing. Cannot add team member.", {
         position: "bottom-right",
         autoClose: 5000,
       });
       return;
     }
-    
-    navigate(`/addteam/${validCustomerId}`);
-  }, [customerId, navigate]);
+
+    navigate(`/addteam/${customerUuid}`);
+  }, [customerUuid, navigate]);
 
   const handleDeleteMember = async (staffId) => {
     if (!window.confirm("Are you sure you want to delete this team member?"))
@@ -131,9 +124,8 @@ const Team = () => {
           autoClose: 3000,
         });
         // Reload team members after deletion
-        const validCustomerId = customerId || localStorage.getItem("customerId");
-        if (validCustomerId) {
-          loadTeamMembers(validCustomerId, authToken, API_URL);
+        if (customerId) {
+          loadTeamMembers(customerId, authToken, API_URL);
         }
       }
     } catch (error) {
@@ -150,9 +142,7 @@ const Team = () => {
       return;
     }
 
-    const validCustomerId = customerId || localStorage.getItem("customerId");
-    
-    if (!validCustomerId || validCustomerId === "undefined" || validCustomerId === "null") {
+    if (!customerUuid || customerUuid === "undefined" || customerUuid === "null") {
       toast.error("Customer ID is missing. Cannot edit team member.", {
         position: "bottom-right",
         autoClose: 5000,
@@ -168,8 +158,9 @@ const Team = () => {
       return;
     }
 
-    navigate(`/editmember/${validCustomerId}/${staffId}`);
-  }, [customerId, isInitialized, navigate]);
+    navigate(`/editmember/${customerUuid}/${staffId}`);
+  }, [customerUuid, isInitialized, navigate]);
+  
 
   // If no customerId, show error state
   if (!customerId || customerId === "undefined" || customerId === "null") {
@@ -203,9 +194,8 @@ const Team = () => {
             className="flex items-center space-x-3"
           >
             <div
-              className={`p-3 rounded-xl ${
-                headerColorProps?.className ?? "bg-blue-100 text-blue-600"
-              }`}
+              className={`p-3 rounded-xl ${headerColorProps?.className ?? "bg-blue-100 text-blue-600"
+                }`}
             >
               <HiOutlineUserGroup className="text-2xl text-white" />
             </div>
@@ -409,9 +399,8 @@ const Team = () => {
               </table>
             </div>
             <motion.div
-              className={`px-6 py-3 bg-gray-50 border-t border-gray-200 text-sm flex items-center justify-between ${
-                textColorProps?.className ?? "text-gray-500"
-              }`}
+              className={`px-6 py-3 bg-gray-50 border-t border-gray-200 text-sm flex items-center justify-between ${textColorProps?.className ?? "text-gray-500"
+                }`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.2 }}
