@@ -57,9 +57,9 @@ const Beneficiaries = ({ mode = "list" }) => {
   // Add useRef to track mounted state
   const isMounted = useRef(true);
 
-  // Get customerId from params or location state
+  // Get numeric customerId from localStorage (URL now uses customerUuid)
   const customerId =
-    params.customerId ||
+    localStorage.getItem("authcustomer_id") ||
     location.state?.customerId ||
     localStorage.getItem("currentCustomerId");
 
@@ -290,8 +290,9 @@ const Beneficiaries = ({ mode = "list" }) => {
 
   // Navigate to add beneficiary page
   const handleAddBeneficiary = () => {
-    navigate(`/addbeneficiary/${customerId}`);
-  };
+    const customerUuid = localStorage.getItem("customer_uuid");
+    navigate(`/addbeneficiary/${customerUuid}`);
+  };  
 
   // Navigate to edit beneficiary page
   const handleEditBeneficiary = (beneficiary) => {

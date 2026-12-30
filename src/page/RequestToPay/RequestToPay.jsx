@@ -52,7 +52,9 @@ const FIELD_DOM_ORDER = [
 ];
 
 const RequestToPay = () => {
-    const { customerId } = useParams();
+    const { customerUuid: paramCustomerUuid } = useParams();
+    const customerUuid =
+        paramCustomerUuid || localStorage.getItem("customer_uuid");
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
@@ -144,7 +146,7 @@ const RequestToPay = () => {
 
         setErrorModal({
             isOpen: true,
-        
+
             message,
             fieldErrors,
         });
@@ -397,9 +399,9 @@ const RequestToPay = () => {
         } catch (err) {
             console.error("Submission error:", err);
             handleApiError(err.response?.data);
-          } finally {
+        } finally {
             setIsSubmitting(false);
-          }
+        }
     };
 
     // Filter based directly on what the user types in the input
@@ -465,7 +467,7 @@ const RequestToPay = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => navigate(`/home/${customerId}`)}
+                                    onClick={() => navigate(`/home/${customerUuid}`)}
                                     className="w-full sm:w-auto px-6 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition cursor-pointer"
                                 >
                                     Return to Dashboard

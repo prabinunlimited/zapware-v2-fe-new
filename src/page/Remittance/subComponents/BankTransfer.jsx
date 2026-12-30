@@ -138,10 +138,15 @@ const BankTransfer = ({
 }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { customerId: paramCustomerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
 
-  // Get customer ID from props or params or localStorage
-  const customerId = propCustomerId || paramCustomerId || localStorage.getItem("customerId") || localStorage.getItem("authcustomer_id")
+  // Numeric ID for APIs, UUID for route navigation
+  const customerId =
+    propCustomerId ||
+    localStorage.getItem("authcustomer_id") ||
+    localStorage.getItem("customerId");
+  const customerUuid =
+    paramCustomerUuid || localStorage.getItem("customer_uuid");
 
   // Get Sila bank accounts from Redux store
   const reduxSilaBankAccounts = useSelector(selectSilaBankAccounts);
@@ -187,9 +192,6 @@ const BankTransfer = ({
 
   // FETCH BENEFICIARIES ON MOUNT
   useEffect(() => {
-    const customerId =
-      paramCustomerId || localStorage.getItem("customerId") || "1720";
-
     if (
       customerId &&
       !beneficiariesFetched &&
@@ -209,12 +211,10 @@ const BankTransfer = ({
           setBeneficiariesFetched(true); // Mark as fetched even on error to stop loading
         });
     }
-  }, [dispatch, paramCustomerId, beneficiariesFetched, beneficiariesLoading]);
+  }, [dispatch, customerId, beneficiariesFetched, beneficiariesLoading]);
 
   // FETCH SILA BANK ACCOUNTS ON MOUNT
   useEffect(() => {
-    const customerId = paramCustomerId || localStorage.getItem("customerId") || "1720";
-
     if (customerId && !displayedSilaAccountsLoading) {
       console.log("🔄 BankTransfer: Fetching Sila bank accounts for customer:", customerId);
       dispatch(checkSilaBankAccounts(customerId))
@@ -229,7 +229,7 @@ const BankTransfer = ({
           console.error("❌ Failed to load Sila bank accounts:", error);
         });
     }
-  }, [dispatch, paramCustomerId]);
+  }, [dispatch,CustomerId]);
 
   const beneficiaryBanks = useSelector(selectBeneficiaryBanks);
 
@@ -740,14 +740,14 @@ const BankTransfer = ({
       console.warn("⚠️ onSaveRemittanceState is not available!");
     }
 
-    navigate(`/addbeneficiary/${customerId}`, {
+    navigate(`/addbeneficiary/${customerUuid}`, {
       state: {
-        returnTo: `/remittance/${customerId}`,
+        returnTo: `/remittance/${customerUuid}`,
         returnStep: 2,
         returnToStep: 2,
         preserveRemittanceState: true,
         from: "remittance",
-        cancelReturnTo: `/remittance/${customerId}`,
+        cancelReturnTo: `/remittance/${customerUuid}`,
         cancelStep: 2
       }
     });
@@ -888,16 +888,15 @@ const BankTransfer = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const customerId = paramCustomerId || localStorage.getItem("authcustomer_id") || localStorage.getItem("customerId");
                       console.log("➕ Navigating to manage bank accounts via BankLink");
 
                       if (onSaveRemittanceState) {
                         onSaveRemittanceState();
                       }
 
-                      navigate(`/linkbank/${customerId}`, {
+                      navigate(`/linkbank/${customerUuid}`, {
                         state: {
-                          returnTo: `/remittance/${customerId}`,
+                          returnTo: `/remittance/${customerUuid}`,
                           returnStep: 2,
                           preserveRemittanceState: true,
                           from: "remittance"
@@ -918,8 +917,9 @@ const BankTransfer = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const customerId = paramCustomerId || localStorage.getItem("customerId") || "1720";
-                      dispatch(checkSilaBankAccounts(customerId));
+                      if (customerId) {
+                        dispatch(checkSilaBankAccounts(customerId));
+                      }
                     }}
                     className="mt-1 sm:mt-2 text-xs sm:text-sm text-blue-600 hover:text-blue-800"
                   >

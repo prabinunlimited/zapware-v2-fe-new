@@ -566,7 +566,9 @@ const DepositPageContent = () => {
   const [uploadSuccess, setUploadSuccess] = useState(false);
 
   // Safe parameter access with debugging
-  const customerId = params.customerId;
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid =
+    params.customerUuid || localStorage.getItem("customer_uuid");
   const initialCurrency = params.currency;
 
   console.log("🔍 ROUTE PARAMETERS:", { params, customerId, initialCurrency });
@@ -1681,7 +1683,7 @@ const DepositPageContent = () => {
                           ) : (
                             <motion.button
                               type="button"
-                              onClick={() => navigate(`/linkbank/${customerId}`)}
+                              onClick={() => navigate(`/linkbank/${customerUuid}`)}
                               whileHover={{ scale: 1.02 }}
                               whileTap={{ scale: 0.98 }}
                               className="inline-flex justify-center items-center px-8 py-4 border border-transparent rounded-xl shadow-sm text-base font-medium text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all font-sans"

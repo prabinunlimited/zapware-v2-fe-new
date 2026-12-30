@@ -57,6 +57,7 @@ function NavigateSectionContent({
 
   // Use prop customerId first, then URL param
   const customerId = propCustomerId || paramCustomerId;
+  const customerUuid = localStorage.getItem("customer_uuid");
 
   // Redux selectors
   const customerStatus = useSelector(selectCustomerStatus);
@@ -92,7 +93,7 @@ function NavigateSectionContent({
 
   // Check if we're on remittance page
   const isRemittancePage = location.pathname.startsWith(
-    `/remittance/${customerId}`,
+    `/remittance/${customerUuid}`,
   );
 
   // Check if Recurring Remit module is allowed from API
@@ -212,7 +213,7 @@ function NavigateSectionContent({
         );
         return;
       }
-      navigate(`/transfer/${customerId}`);
+      navigate(`/transfer/${customerUuid}`);
     } catch (error) {
       setLocalError("Failed to navigate to transfer");
     }
@@ -230,7 +231,7 @@ function NavigateSectionContent({
         );
         return;
       }
-      navigate(`/deposit/${customerId}`);
+      navigate(`/deposit/${customerUuid}`);
     } catch (error) {
       setLocalError("Failed to navigate to deposit");
     }
@@ -250,7 +251,7 @@ function NavigateSectionContent({
         );
         return;
       }
-      navigate(`/convert/${customerId}`);
+      navigate(`/convert/${customerUuid}`);
     } catch (error) {
       setLocalError("Failed to navigate to conversion");
     }
@@ -267,7 +268,7 @@ function NavigateSectionContent({
       );
       return;
     }
-    navigate(`/payout/${customerId}`);
+    navigate(`/payout/${customerUuid}`);
   };
 
   const handleRemitClick = () => {
@@ -276,7 +277,7 @@ function NavigateSectionContent({
         showPopup("Your account is deactivated. You cannot remit money.");
         return;
       }
-      navigate(`/remittance/${customerId}`);
+      navigate(`/remittance/${customerUuid}`);
     } catch (error) {
       setLocalError("Failed to navigate to remittance");
     }
@@ -290,7 +291,7 @@ function NavigateSectionContent({
         );
         return;
       }
-      navigate(`/request-remit/${customerId}`);
+      navigate(`/request-remit/${customerUuid}`);
     } catch (error) {
       setLocalError("Failed to navigate to request remittance");
     }
@@ -304,7 +305,7 @@ function NavigateSectionContent({
         );
         return;
       }
-      navigate(`/request-to-pay/${customerId}`);
+      navigate(`/request-to-pay/${customerUuid}`);
     } catch (error) {
       setLocalError("Failed to navigate to request to pay");
     }
@@ -318,7 +319,7 @@ function NavigateSectionContent({
         );
         return;
       }
-      navigate(`/linkbank/${customerId}`);
+      navigate(`/linkbank/${customerUuid}`);
     } catch (error) {
       setLocalError("Failed to navigate to link bank");
     }
@@ -326,19 +327,11 @@ function NavigateSectionContent({
 
   const handleRecurringRemitClick = () => {
     try {
-      // For navigation, use the numeric customer_id from localStorage or prop
-      // The customerId prop already contains the numeric ID (12773)
-      const numericCustomerId = customerId || localStorage.getItem("authcustomer_id");
-
-      console.log("Navigating to recurring remit with numeric ID:", numericCustomerId);
-
-      if (!numericCustomerId) {
-        showPopup("Customer ID not found. Please login again.");
+      if (!customerUuid) {
+        showPopup("Customer UUID not found. Please login again.");
         return;
       }
-
-      // Navigate using numeric customer_id (12773)
-      navigate(`/recurring-remit/${numericCustomerId}`);
+      navigate(`/recurring-remit/${customerUuid}`);
     } catch (error) {
       console.error("Navigation error:", error);
       showPopup(
@@ -346,20 +339,14 @@ function NavigateSectionContent({
       );
     }
   };
-
+  
   const handleCustomerSupportClick = () => {
     try {
-      const numericCustomerId = customerId || localStorage.getItem("authcustomer_id");
-
-      console.log("Navigating to customer support with numeric ID:", numericCustomerId);
-
-      if (!numericCustomerId) {
-        showPopup("Customer ID not found. Please login again.");
+      if (!customerUuid) {
+        showPopup("Customer UUID not found. Please login again.");
         return;
       }
-
-      // Navigate to customer support page
-      navigate(`/customer-support/${numericCustomerId}`);
+      navigate(`/customer-support/${customerUuid}`);
     } catch (error) {
       console.error("Navigation error:", error);
       showPopup(
@@ -367,6 +354,7 @@ function NavigateSectionContent({
       );
     }
   };
+  
 
   const handleUserManualClick = async () => {
     try {
@@ -428,7 +416,10 @@ function NavigateSectionContent({
       icon: <MdDashboard className="w-5 h-5" />,
       iconColor: "text-blue-600",
       bgColor: "bg-blue-50",
-      onClick: () => navigate(`/home/${customerId}`),
+      onClick: () => {
+        const customerUuid = localStorage.getItem("customer_uuid");
+        navigate(`/home/${customerUuid}`);
+      },
       visible: true,
       description: "View your dashboard",
     },
@@ -438,7 +429,7 @@ function NavigateSectionContent({
       icon: <MdPeople className="w-5 h-5" />,
       iconColor: "text-purple-600",
       bgColor: "bg-purple-50",
-      onClick: () => navigate(`/beneficiaries/${customerId}`),
+      onClick: () => navigate(`/beneficiaries/${customerUuid}`),
       visible: true,
       description: "Manage your beneficiaries",
     },

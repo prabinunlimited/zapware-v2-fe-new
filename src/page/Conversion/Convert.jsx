@@ -25,7 +25,9 @@ import {
 } from "lucide-react";
 
 const ConversionPage = () => {
-  const { customerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid = paramCustomerUuid || localStorage.getItem("customer_uuid");
   const authtoken = localStorage.getItem("authtoken");
   const navigate = useNavigate();
 
@@ -285,7 +287,7 @@ const ConversionPage = () => {
     clearLastConversion();
     clearConversionId();
     reset();
-    navigate(`/newhomepage/${customerId}`);
+    navigate(`/home/${customerUuid}`);
   };
 
   const handleQuickAmount = (amount) => {

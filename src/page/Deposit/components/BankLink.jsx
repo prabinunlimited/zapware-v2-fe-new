@@ -1,7 +1,7 @@
 // src/features/BankAccounts/components/BankLink.jsx - DETAILED FINANCIAL UI
 import React, { useEffect, useCallback, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useLocation, useParams, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
 
@@ -527,7 +527,8 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => (
 // ========== MAIN BANKLINK COMPONENT ==========
 const BankLink = () => {
   const dispatch = useDispatch();
-  const { customerId } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid = localStorage.getItem("customer_uuid");
   const location = useLocation();
   const navigate = useNavigate();
   const [expandedAccount, setExpandedAccount] = useState(null);
@@ -784,7 +785,7 @@ const BankLink = () => {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => navigate(`/home/${customerId}`)}
+              onClick={() => navigate(`/home/${customerUuid}`)}
               className="inline-flex items-center px-3 sm:px-4 py-1.5 sm:py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-xl text-xs sm:text-sm transition-all duration-200 shadow-sm"
             >
               <span className="mr-1.5">←</span> Back to Dashboard

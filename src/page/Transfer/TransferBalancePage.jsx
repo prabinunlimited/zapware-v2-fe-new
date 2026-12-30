@@ -1,7 +1,7 @@
 // src/features/Transfer/TransferBalancePage.jsx - REFACTORED WITH RTK PATTERN
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useParams, useNavigate } from "react-router-dom";
+import {  useNavigate } from "react-router-dom";
 import { toast, ToastContainer } from "react-toastify";
 import { motion, AnimatePresence } from "framer-motion";
 import { RingLoader } from "react-spinners";
@@ -100,7 +100,7 @@ FullScreenLoader.displayName = "FullScreenLoader";
 
 // Main Component
 const TransferBalancePageContent = () => {
-  const { customerId } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { startLoading, stopLoading, isLoading } = useLoading();

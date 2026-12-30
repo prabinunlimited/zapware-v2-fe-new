@@ -306,7 +306,9 @@ const InvalidExpiryDateModal = ({ isOpen, onClose }) => {
 };
 
 const Profile = () => {
-  const { customerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid =paramCustomerUuid ||localStorage.getItem("customer_uuid")
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -381,6 +383,11 @@ const Profile = () => {
   const [officeControllers, setOfficeControllers] = useState(null);
   const [uploadedDocuments, setUploadedDocuments] = useState([]);
   const [tabLoading, setTabLoading] = useState(false);
+  const [additionalDataLoading, setAdditionalDataLoading] = useState(true);
+  const [gendersNationalitiesLoading, setGendersNationalitiesLoading] = useState(true);
+  const [occupationsLoaded, setOccupationsLoaded] = useState(false);
+  const [extraKycLoaded, setExtraKycLoaded] = useState(false);
+  const [initialTabLoaded, setInitialTabLoaded] = useState(false);
 
   // Modal state for email/mobile change
   const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
@@ -616,47 +623,16 @@ const Profile = () => {
   }, [emailPasscodeResendTimer]);
 
   // =============== FIX: Fetch profile data if missing in Redux ===============
+  const hasAttemptedProfileFetch = React.useRef(false);
+
   useEffect(() => {
     const fetchProfileIfNeeded = async () => {
-      // Check if we have necessary tokens and customerId
-      if (!bearertoken || !customerId) {
-        console.log("❌ Profile: Missing token or customerId", {
-          bearertoken: !!bearertoken,
-          customerId: customerId,
-        });
-        return;
-      }
+      if (!bearertoken || !customerId) return;
+      if (profileData || profileLoading || profileError) return;
+      if (hasAttemptedProfileFetch.current) return;
 
-      // If we already have data, no need to fetch
-      if (profileData) {
-        console.log("✅ Profile: Already have data in Redux", {
-          firstName: profileData.first_name,
-          lastName: profileData.last_name,
-        });
-        return;
-      }
-
-      // If we're already loading, wait
-      if (profileLoading) {
-        console.log("⏳ Profile: Already loading from Redux");
-        return;
-      }
-
-      // If there's an error, don't try to fetch
-      if (profileError) {
-        console.log("❌ Profile: Error in Redux", profileError);
-        return;
-      }
-
-      // No data and not loading/error - fetch the profile
-      console.log("🚀 Profile: Fetching profile data (missing in Redux)");
-
-      try {
-        await dispatch(fetchUserProfile({ customerId, bearertoken }));
-        console.log("✅ Profile: Successfully dispatched fetch");
-      } catch (error) {
-        console.error("❌ Profile: Failed to fetch profile", error);
-      }
+      hasAttemptedProfileFetch.current = true;
+      await dispatch(fetchUserProfile({ customerId, bearertoken }));
     };
 
     fetchProfileIfNeeded();
@@ -668,6 +644,7 @@ const Profile = () => {
     bearertoken,
     dispatch,
   ]);
+
   // =============== END FIX ===============
 
   // Scroll down to the update document card
@@ -722,7 +699,13 @@ const Profile = () => {
   // Fetch additional profile data that's not in Redux
   useEffect(() => {
     const fetchAdditionalProfileData = async () => {
-      if (!profileData || !customerId) return;
+      if (!profileData) return;
+      if (!customerId || !authtoken || !bearertoken) {
+        setAdditionalDataLoading(false);
+        return;
+      }
+
+      setAdditionalDataLoading(true);
 
       try {
         console.log("📸 Profile: Fetching additional profile data");
@@ -809,20 +792,22 @@ const Profile = () => {
       } finally {
         // ✅ Always hide loading
         setSaveLoading(false);
+        setAdditionalDataLoading(false);
       }
     };
 
-    if (profileData && customerId && authtoken && bearertoken) {
-      fetchAdditionalProfileData();
-    }
+    fetchAdditionalProfileData();
   }, [profileData, customerId, authtoken, bearertoken]);
-  // Fetch tab data when tab changes - ONLY for non-individual accounts
+
   // Fetch tab data when tab changes - ONLY for non-individual accounts
   useEffect(() => {
     const fetchTabData = async () => {
+      if (!profileData) return;
+
       // Don't fetch ANY tab data for individual accounts
       if (isIndividualAccount) {
         console.log("👤 Profile: Individual account, skipping tab data fetch");
+        setInitialTabLoaded(true);
         return;
       }
 
@@ -834,6 +819,7 @@ const Profile = () => {
           customerUuid: !!customerUuid,
           authtoken: !!authtoken
         });
+        setInitialTabLoaded(true);
         return;
       }
 
@@ -897,11 +883,12 @@ const Profile = () => {
         // Optionally set error state or show toast notification
       } finally {
         setTabLoading(false);
+        setInitialTabLoaded(true);
       }
     };
 
     fetchTabData();
-  }, [activeTab, authtoken, isIndividualAccount]); // Remove uuid from dependencies since we get it inside
+  }, [activeTab, authtoken, isIndividualAccount, profileData]);  // Remove uuid from dependencies since we get it inside
 
   // Initialize editableData when profileData changes
   useEffect(() => {
@@ -951,8 +938,12 @@ const Profile = () => {
   // Fetch genders and nationalities
   useEffect(() => {
     const fetchData = async () => {
-      if (!bearertoken) return;
+      if (!bearertoken) {
+        setGendersNationalitiesLoading(false);
+        return;
+      }
 
+      setGendersNationalitiesLoading(true);
       try {
         console.log("👥 Profile: Fetching genders and nationalities");
 
@@ -970,6 +961,8 @@ const Profile = () => {
         setNationalities(nationalitiesRes.data);
       } catch (err) {
         console.error("❌ Profile: Failed to fetch genders/nationalities", err);
+      } finally {
+        setGendersNationalitiesLoading(false);
       }
     };
 
@@ -979,7 +972,11 @@ const Profile = () => {
   // Fetch occupations (individual accounts only)
   useEffect(() => {
     const fetchOccupations = async () => {
-      if (!isIndividualAccount || !bearertoken) return;
+      if (!profileData) return;
+      if (!isIndividualAccount || !bearertoken) {
+        setOccupationsLoaded(true);
+        return;
+      }
       try {
         setOccupationsLoading(true);
         const response = await axios.get(`${API_URL}/customers/fetch-occupation`, {
@@ -997,10 +994,11 @@ const Profile = () => {
         setOccupations([]);
       } finally {
         setOccupationsLoading(false);
+        setOccupationsLoaded(true);
       }
     };
     fetchOccupations();
-  }, [isIndividualAccount, bearertoken]);
+  }, [profileData, isIndividualAccount, bearertoken]);
 
   // Fetch ID document types (individual accounts only)
   useEffect(() => {
@@ -1011,24 +1009,39 @@ const Profile = () => {
 
   // Fetch extra KYC dropdown data (individual accounts only)
   useEffect(() => {
-    if (!isIndividualAccount || !bearertoken) return;
-    dispatch(fetchIscoCodes());
-    dispatch(fetchTaxIdTypes());
-    dispatch(fetchDocumentUploadTags());
-    dispatch(fetchIndustryTypeVerticals());
+    const fetchExtraKycData = async () => {
+      if (!profileData) return;
+      if (!isIndividualAccount || !bearertoken) {
+        setExtraKycLoaded(true);
+        return;
+      }
 
-    const toArray = (d) =>
-      Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
-    const headers = { Authorization: `Bearer ${bearertoken}` };
-    axios
-      .get(`${API_URL}/employment-status`, { headers })
-      .then((r) => setEmploymentStatuses(toArray(r.data)))
-      .catch(() => setEmploymentStatuses([]));
-    axios
-      .get(`${API_URL}/fetch-income`, { headers })
-      .then((r) => setIncomeSources(toArray(r.data)))
-      .catch(() => setIncomeSources([]));
-  }, [isIndividualAccount, bearertoken, dispatch]);
+      const toArray = (d) =>
+        Array.isArray(d) ? d : d?.data?.lists || d?.data || [];
+      const headers = { Authorization: `Bearer ${bearertoken}` };
+
+      try {
+        await Promise.allSettled([
+          dispatch(fetchIscoCodes()),
+          dispatch(fetchTaxIdTypes()),
+          dispatch(fetchDocumentUploadTags()),
+          dispatch(fetchIndustryTypeVerticals()),
+          axios
+            .get(`${API_URL}/employment-status`, { headers })
+            .then((r) => setEmploymentStatuses(toArray(r.data)))
+            .catch(() => setEmploymentStatuses([])),
+          axios
+            .get(`${API_URL}/fetch-income`, { headers })
+            .then((r) => setIncomeSources(toArray(r.data)))
+            .catch(() => setIncomeSources([])),
+        ]);
+      } finally {
+        setExtraKycLoaded(true);
+      }
+    };
+
+    fetchExtraKycData();
+  }, [profileData, isIndividualAccount, bearertoken, dispatch]);
 
   // Industry types depend on selected vertical
   useEffect(() => {
@@ -2832,7 +2845,7 @@ const Profile = () => {
           />
         ) : (
           <span className="text-sm font-medium text-gray-800 block py-2">
-            {displayProfileData[displayKey] || "N/A"}
+            {displayProfileData[displayKey] || current?.label || "N/A"}
           </span>
         )}
       </div>
@@ -2886,7 +2899,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/edit-business-information/${customerId}`)}
+                  onClick={() => navigate(`/edit-business-information/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3153,7 +3166,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/edit-responsible-person/${customerId}`)}
+                  onClick={() => navigate(`/edit-responsible-person/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3297,7 +3310,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/add-controller/${customerId}`)}
+                  onClick={() => navigate(`/add-controller/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3416,7 +3429,7 @@ const Profile = () => {
                         <motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
-                          onClick={() => navigate(`/edit-controller/${customerId}/${controller.controller_uuid}`)}
+                          onClick={() => navigate(`/edit-controller/${customerUuid}/${controller.controller_uuid}`)}
                           className={`flex-1 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                           style={headerColorProps.style}
                         >
@@ -3481,7 +3494,7 @@ const Profile = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate(`/add-owner/${customerId}`)}
+                  onClick={() => navigate(`/add-owner/${customerUuid}`)}
                   className={`text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                   style={headerColorProps.style}
                 >
@@ -3803,7 +3816,7 @@ const Profile = () => {
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
-                        onClick={() => navigate(`/edit-owner/${customerId}/${owner.owner_uuid}`)}
+                        onClick={() => navigate(`/edit-owner/${customerUuid}/${owner.owner_uuid}`)}
                         className={`flex-1 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors ${headerColorProps.className}`}
                         style={headerColorProps.style}
                       >
@@ -4187,8 +4200,30 @@ const Profile = () => {
     }
   };
 
+  const isInitialProfilePending =
+    !profileData &&
+    !profileError &&
+    !hasAttemptedProfileFetch.current &&
+    Boolean(bearertoken && customerId);
+
+  const isPageLoading =
+    profileLoading ||
+    isInitialProfilePending ||
+    countriesLoading ||
+    chargesLoading ||
+    (!profileError &&
+      Boolean(profileData) &&
+      (additionalDataLoading ||
+        gendersNationalitiesLoading ||
+        (isIndividualAccount
+          ? occupationsLoading ||
+          !occupationsLoaded ||
+          !extraKycLoaded ||
+          idDocumentTypesLoading
+          : !initialTabLoaded)));
+
   // =============== LOADING STATE ===============
-  if (profileLoading) {
+  if (isPageLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="flex flex-col items-center">
@@ -5600,7 +5635,11 @@ const Profile = () => {
                           )
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.occupation_name || "N/A"}
+                            {displayProfileData.occupation_name ||
+                              occupations.find(
+                                (o) => String(o.id) === String(displayProfileData.occupation_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>
@@ -5704,7 +5743,11 @@ const Profile = () => {
                           )
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.id_document_type_name || "N/A"}
+                            {displayProfileData.id_document_type_name ||
+                              idDocumentTypes.find(
+                                (t) => String(t.id) === String(displayProfileData.id_document_type_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>
@@ -5760,7 +5803,13 @@ const Profile = () => {
                           />
                         ) : (
                           <span className="text-sm font-medium text-gray-800 block py-2">
-                            {displayProfileData.id_document_type_country_name || "N/A"}
+                            {displayProfileData.id_document_type_country_name ||
+                              reduxCountries?.find(
+                                (c) =>
+                                  String(c.id) ===
+                                  String(displayProfileData.id_document_type_country_id)
+                              )?.name ||
+                              "N/A"}
                           </span>
                         )}
                       </div>

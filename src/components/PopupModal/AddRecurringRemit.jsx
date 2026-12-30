@@ -156,10 +156,10 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
   const [bankSearchTerm, setBankSearchTerm] = useState("");
   const [showBeneficiaryDropdown, setShowBeneficiaryDropdown] = useState(false);
   const [showBankDropdown, setShowBankDropdown] = useState(false);
-  
+
   // Custom dropdown states for compliance step (mobile only)
   const [openMobileDropdown, setOpenMobileDropdown] = useState(null); // 'occupation', 'income', 'purpose'
-  
+
   // Refs for custom dropdowns
   const occupationRef = useRef(null);
   const incomeSourceRef = useRef(null);
@@ -197,14 +197,14 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
 
   const API_URL = import.meta.env.VITE_API_URL;
   const bearerToken = localStorage.getItem("bearertoken");
-  const customerUuid = localStorage.getItem("customerUuid");
+  const customerUuid = localStorage.getItem("customer_uuid")
   const authCustomerId = localStorage.getItem("authcustomer_id");
   const currentCustomerId = localStorage.getItem("currentCustomerId");
 
   // =========================================================================
   // HELPER FUNCTIONS
   // =========================================================================
-  
+
   const getNumericCustomerId = () => {
     const numericId = customerId || authCustomerId || currentCustomerId;
     if (!numericId || numericId === "null" || numericId === "undefined") {
@@ -230,7 +230,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
     if (!date) return "Select Monthly";
     const day = date.getDate();
     const month = date.toLocaleString('default', { month: 'long' });
-    
+
     const getOrdinalSuffix = (day) => {
       if (day > 3 && day < 21) return 'th';
       switch (day % 10) {
@@ -240,7 +240,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
         default: return 'th';
       }
     };
-    
+
     return `${day}${getOrdinalSuffix(day)} ${month}`;
   };
 
@@ -265,7 +265,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
   // =========================================================================
   // DATA FETCHING & EFFECTS
   // =========================================================================
-  
+
   useEffect(() => {
     setFormData((prev) => ({
       ...prev,
@@ -307,12 +307,26 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
   }, [isOpen, dispatch, numericCustomerId, beneficiariesHasFetched, beneficiariesFromStore.length, sourceCurrencies.length, destinationCurrencies.length, purposes.length, incomeSources.length, occupations.length, dataFetchAttempted]);
 
   useEffect(() => {
-    if (formData.beneficiaryNumericId && formData.destination_currency) {
-      dispatch(fetchBeneficiaryBanks(formData.beneficiaryNumericId));
+    if (
+      numericCustomerId &&
+      formData.beneficiaryNumericId &&
+      formData.destination_currency
+    ) {
+      dispatch(
+        fetchBeneficiaryBanks({
+          customerId: numericCustomerId,
+          beneficiaryId: formData.beneficiaryNumericId,
+        }),
+      );
       setBankError("");
     }
     setFormData((prev) => ({ ...prev, beneficiaryBankId: "" }));
-  }, [formData.beneficiaryNumericId, formData.destination_currency, dispatch]);
+  }, [
+    numericCustomerId,
+    formData.beneficiaryNumericId,
+    formData.destination_currency,
+    dispatch,
+  ]);
 
   useEffect(() => {
     if (formData.beneficiaryNumericId && !banksLoading && beneficiaryBanksFromStore.length === 0) {
@@ -377,7 +391,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
 
   const validateCurrentStep = () => {
     if (activeStep === 1) {
-      const hasBasicDetails = 
+      const hasBasicDetails =
         formData.source_amount &&
         formData.source_amount > 0 &&
         formData.source_currency &&
@@ -404,7 +418,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
 
     try {
       const finalCustomerUuid = customerUuidValue;
-      
+
       if (!finalCustomerUuid) {
         throw new Error("Customer UUID not found. Please login again.");
       }
@@ -428,7 +442,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
 
       const response = await fetch(`${API_URL}/recurring-remittance/add-detail`, {
         method: "POST",
-        headers: {  
+        headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
           Authorization: `Bearer ${bearerToken}`,
@@ -556,11 +570,10 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                   { id: 3, title: "Compliance", icon: <ShieldCheck size={16} /> },
                 ].map((step) => (
                   <div key={step.id} className="flex items-center gap-3 lg:gap-4">
-                    <div className={`w-8 h-8 lg:w-10 lg:h-10 rounded-xl lg:rounded-2xl flex items-center justify-center border-2 transition-all duration-500 ${
-                      activeStep >= step.id
-                        ? "bg-indigo-500 border-indigo-500 shadow-lg shadow-indigo-500/40"
-                        : "border-slate-700 text-slate-500"
-                    }`}>
+                    <div className={`w-8 h-8 lg:w-10 lg:h-10 rounded-xl lg:rounded-2xl flex items-center justify-center border-2 transition-all duration-500 ${activeStep >= step.id
+                      ? "bg-indigo-500 border-indigo-500 shadow-lg shadow-indigo-500/40"
+                      : "border-slate-700 text-slate-500"
+                      }`}>
                       {activeStep > step.id ? <CheckCircle2 size={16} /> : step.icon}
                     </div>
                     <div>
@@ -632,13 +645,12 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
               ].map((step) => (
                 <div key={step.id} className="flex-1 text-center">
                   <div className={`text-center transition-all ${activeStep >= step.id ? "text-indigo-400" : "text-slate-600"}`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center mx-auto mb-1 text-xs font-bold ${
-                      activeStep >= step.id
-                        ? activeStep === step.id
-                          ? "bg-indigo-500 text-white"
-                          : "bg-indigo-500/20 text-indigo-400 border border-indigo-500"
-                        : "bg-slate-800 text-slate-600"
-                    }`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center mx-auto mb-1 text-xs font-bold ${activeStep >= step.id
+                      ? activeStep === step.id
+                        ? "bg-indigo-500 text-white"
+                        : "bg-indigo-500/20 text-indigo-400 border border-indigo-500"
+                      : "bg-slate-800 text-slate-600"
+                      }`}>
                       {activeStep > step.id ? <CheckCircle2 size={14} /> : step.id}
                     </div>
                     <span className="text-[10px] font-bold block">{step.title}</span>
@@ -805,9 +817,8 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                     <div className="space-y-5 sm:space-y-8">
                       <div className="relative">
                         <label className="text-[10px] sm:text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1 mb-2 sm:mb-3 block">Search Beneficiary *</label>
-                        <div onClick={() => setShowBeneficiaryDropdown(!showBeneficiaryDropdown)} className={`p-4 sm:p-6 bg-white rounded-xl sm:rounded-[1.5rem] border-2 transition-all cursor-pointer flex justify-between items-center ${
-                          formData.beneficiaryNumericId ? "border-indigo-500 bg-indigo-50/20" : "border-slate-100 hover:border-slate-200"
-                        }`}>
+                        <div onClick={() => setShowBeneficiaryDropdown(!showBeneficiaryDropdown)} className={`p-4 sm:p-6 bg-white rounded-xl sm:rounded-[1.5rem] border-2 transition-all cursor-pointer flex justify-between items-center ${formData.beneficiaryNumericId ? "border-indigo-500 bg-indigo-50/20" : "border-slate-100 hover:border-slate-200"
+                          }`}>
                           <div className="flex items-center gap-3 sm:gap-5">
                             <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600">
                               {selectedBeneficiary ? <CheckCircle2 size={18} /> : <Search size={18} />}
@@ -867,13 +878,11 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                           )}
                           <div className="grid grid-cols-1 gap-3">
                             {beneficiaryBanksFromStore.map((bank) => (
-                              <div key={bank.id} onClick={() => handleBankSelect(bank)} className={`p-4 sm:p-6 rounded-xl sm:rounded-[1.5rem] border-2 transition-all cursor-pointer flex items-center justify-between ${
-                                formData.beneficiaryBankId === (bank.benef_banks_uuid || bank.id) ? "border-indigo-500 bg-indigo-50/50 shadow-sm" : "border-slate-100 hover:border-slate-200"
-                              }`}>
+                              <div key={bank.id} onClick={() => handleBankSelect(bank)} className={`p-4 sm:p-6 rounded-xl sm:rounded-[1.5rem] border-2 transition-all cursor-pointer flex items-center justify-between ${formData.beneficiaryBankId === (bank.benef_banks_uuid || bank.id) ? "border-indigo-500 bg-indigo-50/50 shadow-sm" : "border-slate-100 hover:border-slate-200"
+                                }`}>
                                 <div className="flex items-center gap-3 sm:gap-4">
-                                  <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl transition-colors ${
-                                    formData.beneficiaryBankId === (bank.benef_banks_uuid || bank.id) ? "bg-indigo-500 text-white" : "bg-slate-100 text-slate-400"
-                                  }`}>
+                                  <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl transition-colors ${formData.beneficiaryBankId === (bank.benef_banks_uuid || bank.id) ? "bg-indigo-500 text-white" : "bg-slate-100 text-slate-400"
+                                    }`}>
                                     <Landmark size={18} />
                                   </div>
                                   <div>
@@ -909,7 +918,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                         {/* Occupation Field - Desktop Native Select, Mobile Custom Dropdown */}
                         <div className="space-y-2 sm:space-y-3" ref={occupationRef}>
                           <label className="text-[10px] sm:text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Your Occupation *</label>
-                          
+
                           {/* Desktop: Native Select (hidden on mobile) */}
                           <div className="relative hidden sm:block">
                             <Briefcase className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 text-slate-300" size={14} />
@@ -945,7 +954,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                               </div>
                               <ChevronDown className={`transition-transform text-slate-400 ${openMobileDropdown === 'occupation' ? "rotate-180" : ""}`} size={14} />
                             </button>
-                            
+
                             <AnimatePresence>
                               {openMobileDropdown === 'occupation' && (
                                 <motion.div
@@ -977,7 +986,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                         {/* Income Source Field - Desktop Native Select, Mobile Custom Dropdown */}
                         <div className="space-y-2 sm:space-y-3" ref={incomeSourceRef}>
                           <label className="text-[10px] sm:text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Source of Funds *</label>
-                          
+
                           {/* Desktop: Native Select (hidden on mobile) */}
                           <div className="relative hidden sm:block">
                             <DollarSign className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 text-slate-300" size={14} />
@@ -1013,7 +1022,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                               </div>
                               <ChevronDown className={`transition-transform text-slate-400 ${openMobileDropdown === 'income' ? "rotate-180" : ""}`} size={14} />
                             </button>
-                            
+
                             <AnimatePresence>
                               {openMobileDropdown === 'income' && (
                                 <motion.div
@@ -1045,7 +1054,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                         {/* Purpose Field - Desktop Native Select, Mobile Custom Dropdown */}
                         <div className="space-y-2 sm:space-y-3" ref={purposeRef}>
                           <label className="text-[10px] sm:text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Purpose of Remittance *</label>
-                          
+
                           {/* Desktop: Native Select (hidden on mobile) */}
                           <div className="relative hidden sm:block">
                             <FileText className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 text-slate-300" size={14} />
@@ -1081,7 +1090,7 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                               </div>
                               <ChevronDown className={`transition-transform text-slate-400 ${openMobileDropdown === 'purpose' ? "rotate-180" : ""}`} size={14} />
                             </button>
-                            
+
                             <AnimatePresence>
                               {openMobileDropdown === 'purpose' && (
                                 <motion.div
@@ -1131,9 +1140,8 @@ const AddRecurringRemitPopup = ({ isOpen, onClose, onSave, customerId }) => {
                   whileTap={{ scale: activeStep === 3 && validateCurrentStep() && !loading ? 0.98 : 1 }}
                   disabled={!validateCurrentStep() || loading}
                   onClick={activeStep === 3 ? handleSubmit : () => setActiveStep((p) => p + 1)}
-                  className={`flex-1 sm:flex-none px-6 sm:px-8 md:px-10 py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-[1.5rem] font-black text-sm sm:text-base md:text-lg flex items-center justify-center gap-2 sm:gap-3 transition-all ${
-                    validateCurrentStep() && !loading ? "bg-indigo-600 text-white shadow-lg shadow-indigo-200" : "bg-slate-100 text-slate-300 cursor-not-allowed"
-                  }`}
+                  className={`flex-1 sm:flex-none px-6 sm:px-8 md:px-10 py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-[1.5rem] font-black text-sm sm:text-base md:text-lg flex items-center justify-center gap-2 sm:gap-3 transition-all ${validateCurrentStep() && !loading ? "bg-indigo-600 text-white shadow-lg shadow-indigo-200" : "bg-slate-100 text-slate-300 cursor-not-allowed"
+                    }`}
                 >
                   {loading ? (
                     <div className="flex items-center gap-2"><Loader className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" /><span>Processing...</span></div>
