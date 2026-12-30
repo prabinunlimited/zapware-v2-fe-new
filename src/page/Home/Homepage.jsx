@@ -381,7 +381,8 @@ const HomepageContent = React.memo(() => {
 
     // Generate signatures for coordination (using API_URL)
     const accountsSig = `GET-${API_URL}/api/active-account-details/${customerId}-{}`;
-    const profileSig = `GET-${API_URL}/api/customers/${customerId}/profile-{}`;
+    const customerUuid = localStorage.getItem("customer_uuid");
+    const profileSig = `GET-${API_URL}/customers/get-profile/${customerUuid}-{}`;
     const fxSig = `POST-${API_URL}/api/partner-fxcurrencies-{"partner_id":"9"}`;
 
     // Check if we need to fetch accounts

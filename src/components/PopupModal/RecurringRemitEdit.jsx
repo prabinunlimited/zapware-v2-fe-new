@@ -28,7 +28,7 @@ const ReadOnlyField = ({
 }) => {
   // ✅ SAFELY convert value to string
   let displayValue = "N/A";
-  
+
   if (value !== null && value !== undefined) {
     if (typeof value === 'string') {
       displayValue = value;
@@ -46,7 +46,7 @@ const ReadOnlyField = ({
       displayValue = String(value);
     }
   }
-  
+
   return (
     <div className={className}>
       <label className="block text-sm font-medium text-gray-600 mb-1">
@@ -81,7 +81,7 @@ const EditableField = ({
 }) => {
   // ✅ SAFELY get string value for input
   let inputValue = "";
-  
+
   if (value !== null && value !== undefined) {
     if (typeof value === 'string') {
       inputValue = value;
@@ -93,7 +93,7 @@ const EditableField = ({
       inputValue = String(value);
     }
   }
-  
+
   return (
     <div className={className}>
       <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -111,11 +111,10 @@ const EditableField = ({
             name={name}
             value={inputValue}
             onChange={onChange}
-            className={`w-full rounded-lg border px-3 py-2.5 focus:outline-none focus:ring-2 transition-all duration-200 ${inputClassName} ${
-              errors[name]
+            className={`w-full rounded-lg border px-3 py-2.5 focus:outline-none focus:ring-2 transition-all duration-200 ${inputClassName} ${errors[name]
                 ? "border-red-300 focus:ring-red-200"
                 : "border-gray-300 focus:border-blue-500 focus:ring-blue-200"
-            } ${prefix ? "pl-10" : "pl-3"}`}
+              } ${prefix ? "pl-10" : "pl-3"}`}
             placeholder={placeholder}
             disabled={isLoading || isFetching}
             autoComplete="off"
@@ -268,8 +267,10 @@ const RecurringRemitEdit = ({
   const API_URL = import.meta.env.VITE_API_URL;
 
   // Get UUID from localStorage for payload
-  const customerUuid = localStorage.getItem("customerUuid");
-  
+  const customerUuid =
+    localStorage.getItem("customer_uuid") ||
+    localStorage.getItem("customerUuid");
+
   // Get numeric ID for API calls (GET requests)
   const getEffectiveCustomerId = useCallback(() => {
     const id = customerId || localStorage.getItem("authcustomer_id");
@@ -368,7 +369,7 @@ const RecurringRemitEdit = ({
 
       if (response.data.status === "success" && response.data.data?.[0]) {
         const item = response.data.data[0];
-        
+
         // ✅ SAFELY extract values as strings
         const safeAuthorSource = (() => {
           if (typeof item.author_source === 'string') return item.author_source;
@@ -377,7 +378,7 @@ const RecurringRemitEdit = ({
           }
           return "zap";
         })();
-        
+
         setFormData((prev) => ({
           ...prev,
           source_amount: item.source_amount || "",
@@ -413,6 +414,15 @@ const RecurringRemitEdit = ({
   useEffect(() => {
     fetchDetails();
   }, [fetchDetails]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setDataFetchAttempted(false);
+      setApiError("");
+      setErrors({});
+      setFormTouched(false);
+    }
+  }, [isOpen]);  
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -461,8 +471,8 @@ const RecurringRemitEdit = ({
         source_currency: formData.source_currency,
         destination_currency: formData.destination_currency,
         recurring_frequency: formData.recurring_frequency,
-        custom_days: formData.recurring_frequency === "specific_day" || formData.recurring_frequency === "custom" 
-          ? parseInt(formData.custom_days) 
+        custom_days: formData.recurring_frequency === "specific_day" || formData.recurring_frequency === "custom"
+          ? parseInt(formData.custom_days)
           : null,
         author_type: "customer",
         author_id: customerUuid,

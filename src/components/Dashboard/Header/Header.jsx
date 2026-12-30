@@ -113,6 +113,8 @@ const Header = ({ customerId }) => {
   const fetchStatus = useSelector(selectFetchStatus);
 
   const bearertoken = localStorage.getItem("bearertoken");
+  const numericCustomerId = localStorage.getItem("authcustomer_id");
+  const customerUuid = localStorage.getItem("customer_uuid");
 
   // Helper: clear coordinator locks and navigate safely
   const clearAndNavigate = useCallback(
@@ -192,8 +194,8 @@ const Header = ({ customerId }) => {
   }, [authtoken, dispatch]);
 
   const handleChangePassword = useCallback(() => {
-    clearAndNavigate(`/change-password/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    clearAndNavigate(`/change-password/${customerUuid}`);
+  }, [customerUuid, clearAndNavigate]);
 
   // Close mobile menu when clicking outside
   useEffect(() => {
@@ -268,21 +270,21 @@ const Header = ({ customerId }) => {
 
       const shouldFetchProfile =
         bearertoken &&
-        customerId &&
+        numericCustomerId &&
         !hasValidReduxData &&
         !hasValidStorageData &&
         !profileLoading;
 
       if (shouldFetchProfile) {
         console.log("👤 Header: Fetching profile");
-        dispatch(fetchUserProfile({ customerId, bearertoken }));
+        dispatch(fetchUserProfile({ customerId: numericCustomerId, bearertoken }));
       }
     }, 300);
 
     return () => {
       if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
     };
-  }, [dispatch, bearertoken, customerId, profileLoading, profileData]);
+  }, [dispatch, bearertoken, numericCustomerId, profileLoading, profileData]);
 
   // Load profile picture from localStorage and Redux
   useEffect(() => {
@@ -302,16 +304,16 @@ const Header = ({ customerId }) => {
 
   // Navigation handlers
   const handleProfileClick = useCallback(() => {
-    clearAndNavigate(`/profile/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    clearAndNavigate(`/profile/${customerUuid}`);
+  }, [clearAndNavigate]);
 
   const handleBeneficiariesClick = useCallback(() => {
-    clearAndNavigate(`/beneficiaries/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    clearAndNavigate(`/beneficiaries/${customerUuid}`);
+  }, [customerUuid, clearAndNavigate]);
 
   const handleTeamClick = useCallback(() => {
-    clearAndNavigate(`/team/${customerId}`);
-  }, [customerId, clearAndNavigate]);
+    clearAndNavigate(`/team/${customerUuid}`);
+  }, [customerUuid, clearAndNavigate]);
 
   const handleChangePasswordStaff = useCallback(() => {
     clearAndNavigate(`/changepasswordstaff/${staffId}`);
@@ -428,7 +430,13 @@ const Header = ({ customerId }) => {
     }
 
     return baseItems;
-  }, [customerType, handleProfileClick, handleBeneficiariesClick, handleTeamClick]);
+  }, [
+    customerType,
+    handleProfileClick,
+    handleBeneficiariesClick,
+    handleChangePassword,
+    handleTeamClick,
+  ]);
 
   // Mobile Menu Component
   const MobileMenu = () => (
@@ -574,35 +582,35 @@ const Header = ({ customerId }) => {
         localStorage.setItem('institutionName', profileData.institution_name);
         return profileData.institution_name;
       }
-      
+
       // If individual, show first name
-      if (profileData.first_name && 
-          profileData.first_name !== "User" && 
-          profileData.first_name !== "undefined" && 
-          profileData.first_name !== "null") {
+      if (profileData.first_name &&
+        profileData.first_name !== "User" &&
+        profileData.first_name !== "undefined" &&
+        profileData.first_name !== "null") {
         return profileData.first_name;
       }
     }
-    
+
     // 2. Check localStorage for institution name (for page refresh)
     const storedInstitution = localStorage.getItem('institutionName');
     if (storedInstitution) {
       return storedInstitution;
     }
-    
+
     // 3. Check localStorage for individual name
     const storedName = localStorage.getItem("firstName");
-    if (storedName && 
-        storedName !== "User" && 
-        storedName !== "undefined" && 
-        storedName !== "null") {
+    if (storedName &&
+      storedName !== "User" &&
+      storedName !== "undefined" &&
+      storedName !== "null") {
       return storedName;
     }
-    
+
     // 4. If nothing works, show "User"
     return "User";
   }, [profileData]);
-  
+
   const ProfileSection = useMemo(() => {
     if (profileLoading && !profileData) {
       return (
@@ -964,14 +972,14 @@ const Header = ({ customerId }) => {
           <div className="flex items-center flex-shrink-0">
             {isRemittanceOnlyCustomer === "Y" ? (
               <Link
-                to={`/homeremit/${customerId}`}
+                to={`/homeremit/${customerUuid}`}
                 className="flex items-center text-white hover:text-gray-200 transition-all duration-300 group"
               >
                 {LogoContent}
               </Link>
             ) : (
               <Link
-                to={`/home/${customerId}`}
+                to={`/home/${customerUuid}`}
                 className="flex items-center text-white hover:text-gray-200 transition-all duration-300 group"
               >
                 {LogoContent}

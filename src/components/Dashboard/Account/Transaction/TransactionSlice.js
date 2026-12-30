@@ -12,10 +12,7 @@ let transactionFetchInProgress = false;
 
 // Helper function to get token from localStorage as fallback
 const getAuthToken = () => {
-  console.log("transaction slice getAuthToken",localStorage.getItem("bearertoken"));
-  // First try to get from localStorage
-  const localStorageToken = localStorage.getItem("bearertoken") || "BPhLpkbsd6c7vUS5zExR6ggk7BurZZq5ayca3KqP46761206";
-  return localStorageToken;
+  return localStorage.getItem("bearertoken");
 };
 
 // Async thunks for regular transactions
@@ -27,9 +24,7 @@ export const fetchTransactionDetails = createAsyncThunk(
     transactionFetchInProgress = true;
 
     try {
-      const state = getState();
-      // Try Redux store first, then localStorage as fallback
-      const token = "52675|BPhLpkbsd6c7vUS5zExR6ggk7BurZZq5ayca3KqP46761206";
+      const token = getAuthToken();
 
       if (!token) {
         console.error("❌ TRANSACTION SLICE: No authentication token available");
@@ -64,9 +59,7 @@ export const exportTransactionsToExcel = createAsyncThunk(
   "transaction/exportToExcel",
   async ({ customerId }, { rejectWithValue, getState }) => {
     try {
-      const state = getState();
-      // Try Redux store first, then localStorage as fallback
-      const token = state.auth.token || getAuthToken();
+      const token = getAuthToken();
 
       if (!token) {
         console.error("❌ TRANSACTION SLICE: No authentication token available for export");

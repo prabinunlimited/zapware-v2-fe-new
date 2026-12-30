@@ -29,7 +29,7 @@ import RecurringRemitEdit from "../../../components/PopupModal/RecurringRemitEdi
 import AddRecurringRemitPopup from "../../../components/PopupModal/AddRecurringRemit"
 
 const RecurringRemit = () => {
-  const { customerId: paramCustomerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
   const navigate = useNavigate();
 
   // State management
@@ -63,26 +63,26 @@ const RecurringRemit = () => {
 
   // Get IDs from localStorage
   const authCustomerId = localStorage.getItem("authcustomer_id");
-  const customerUuid = localStorage.getItem("customer_uuid");
+  const customerUuid = paramCustomerUuid || localStorage.getItem("customer_uuid");
   const bearerToken = localStorage.getItem("bearertoken");
   const API_URL = import.meta.env.VITE_API_URL;
 
-  // ✅ Use numeric ID from URL param or localStorage for API endpoints (GET requests)
-  const numericCustomerId = paramCustomerId || authCustomerId;
+  // Use numeric ID from localStorage for GET API endpoints
+  const numericCustomerId = authCustomerId;
 
-  // ✅ Use UUID for payload data (POST/PUT requests)
+  //  Use UUID for payload data and URL routing
   const uuidCustomerId = customerUuid;
 
   // Debug logging
   useEffect(() => {
     console.log("Debug - Customer IDs:", {
-      paramCustomerId,
+      paramCustomerUuid,
       authCustomerId,
       numericCustomerId,
       customerUuid,
       uuidCustomerId,
     });
-  }, [paramCustomerId, authCustomerId, numericCustomerId, customerUuid, uuidCustomerId]);
+  }, [paramCustomerUuid, authCustomerId, numericCustomerId, customerUuid, uuidCustomerId]);
 
   // Fetch remittance list - ✅ Use NUMERIC ID for GET request
   const fetchRemittanceList = useCallback(
@@ -254,8 +254,7 @@ const RecurringRemit = () => {
   };
 
   const handleViewDetails = (id) => {
-
-    navigate(`/recurring-remit/${numericCustomerId}/${id}`);
+    navigate(`/recurring-remit/${uuidCustomerId}/${id}`);
   };
 
   const handleStatusUpdate = async (recurringRemittanceId, currentStatus) => {

@@ -3,7 +3,8 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 const RecurringRemitDetail = () => {
-  const { customerId, recurringRemittanceId } = useParams();
+  const { customerUuid: paramCustomerUuid, recurringRemittanceId } = useParams();
+  const customerUuid = paramCustomerUuid || localStorage.getItem("customer_uuid");
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("details");
   const [loading, setLoading] = useState({
@@ -27,7 +28,7 @@ const RecurringRemitDetail = () => {
     "https://zapware.unlimitedremit.com";
 
   console.log("🎯 RecurringRemit Detail Page loaded!");
-  console.log("📌 Customer ID:", customerId);
+  console.log("📌 Customer ID:", customerUuid);
   console.log("📌 Recurring Remittance ID:", recurringRemittanceId);
 
   // Fetch details and transactions when component mounts
@@ -120,7 +121,7 @@ const RecurringRemitDetail = () => {
 
   // Handle back button click
   const handleBack = () => {
-    navigate(`/recurring-remit/${customerId}`);
+    navigate(`/recurring-remit/${customerUuid}`);
   };
 
   // Tab configurations
@@ -432,7 +433,7 @@ const RecurringRemitDetail = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <p className="text-sm font-medium text-gray-600">Customer ID:</p>
-            <p className="font-mono text-sm break-all">{customerId}</p>
+            <p className="font-mono text-sm break-all">{customerUuid}</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-600">Recurring ID:</p>

@@ -108,7 +108,9 @@ const Remittance = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const { customerId } = useParams();
+  const { customerUuid: paramCustomerUuid } = useParams();
+  const customerId = localStorage.getItem("authcustomer_id");
+  const customerUuid = paramCustomerUuid || localStorage.getItem("customer_uuid");
 
   const isRemittanceOnlyCustomer =
     localStorage.getItem("isRemittanceOnlyCustomer") === "Y";
@@ -2824,7 +2826,7 @@ const Remittance = () => {
             onDownloadReceipt={handleDownloadReceipt}
             onNewTransfer={() => {
               handleReset();
-              navigate("/remittance");
+              navigate(`/remittance/${customerUuid}`);
             }}
           />
         );

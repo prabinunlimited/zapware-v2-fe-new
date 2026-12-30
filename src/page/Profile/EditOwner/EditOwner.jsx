@@ -297,7 +297,8 @@ const FormField = ({
 
 // ===================== MAIN COMPONENT =====================
 const EditOwner = () => {
-  const { customerId, ownerId } = useParams();
+  const { customerUuid: paramCustomerUuid, ownerId } = useParams();
+  const customerUuid = paramCustomerUuid ||localStorage.getItem("customer_uuid")
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const isCreateMode = !ownerId;
@@ -376,7 +377,6 @@ const EditOwner = () => {
   useEffect(() => {
     const fetchOwner = async () => {
       try {
-        const customerUuid = localStorage.getItem('customer_uuid') || customerId;
         if (!customerUuid) {
           throw new Error('Customer UUID not found');
         }
@@ -504,7 +504,7 @@ const EditOwner = () => {
     return () => {
       // Cleanup
     };
-  }, [customerId, ownerId, authtoken, dispatch, isCreateMode]);
+  }, [customerUuid, ownerId, authtoken, dispatch, isCreateMode]);
 
   // ===================== FETCH STATES WHEN COUNTRY CHANGES =====================
   useEffect(() => {
@@ -553,7 +553,6 @@ const EditOwner = () => {
     }
 
     try {
-      const customerUuid = localStorage.getItem('customer_uuid') || customerId;
       const authCustomerId = localStorage.getItem('authcustomer_id');
 
       if (!customerUuid) {
@@ -663,12 +662,12 @@ const EditOwner = () => {
   };
 
   const handleCancel = () => {
-    navigate(`/profile/${customerId}`);
+    navigate(`/profile/${customerUuid}`);
   };
 
   const handleSuccessModalClose = () => {
     setShowSuccessModal(false);
-    navigate(`/profile/${customerId}`);
+    navigate(`/profile/${customerUuid}`);
   };
 
   // ===================== OPTIONS =====================

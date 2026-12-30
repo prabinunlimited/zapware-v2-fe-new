@@ -33,6 +33,7 @@ import {
   selectActiveStep,
   selectManualDetailsLoading,
   selectManualAccountDetails,
+  clearManualAccountDetails
 } from "../slices/depositSlice";
 
 export const useDeposit = (customerId = null) => {

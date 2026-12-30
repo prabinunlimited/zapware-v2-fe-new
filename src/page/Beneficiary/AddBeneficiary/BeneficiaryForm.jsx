@@ -351,12 +351,14 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
   let customerId, beneficiaryId;
 
   if (mode === "create") {
-    customerId = params.customerId;
+    customerId = localStorage.getItem("authcustomer_id");
     beneficiaryId = null;
   } else {
     beneficiaryId = params.beneficiaryId;
     customerId =
-      location.state?.customerId || localStorage.getItem("currentCustomerId");
+      localStorage.getItem("authcustomer_id") ||
+      location.state?.customerId ||
+      localStorage.getItem("currentCustomerId");
   }
 
   const is_payout = location.state?.is_payout || "n";
@@ -1477,7 +1479,8 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
         // Get the return path from location state
         const locationState = location.state || {};
         const fromPage = locationState.from || "beneficiaries"; // Default to beneficiaries page
-        const returnPath = locationState.returnTo || `/beneficiaries/${customerId}`;
+        const routeCustomerUuid = localStorage.getItem("customer_uuid");
+        const returnPath = locationState.returnTo || `/beneficiaries/${routeCustomerUuid}`;
         const returnStep = locationState.returnStep || 2;
 
         console.log("🔄 Use Existing Beneficiary - From page:", fromPage);
@@ -1502,7 +1505,7 @@ const BeneficiaryForm = ({ mode = "create", initialData = null }) => {
           });
         } else {
           // Navigate back to Beneficiaries page
-          navigate(`/beneficiaries/${customerId}`, {
+          navigate(`/beneficiaries/${routeCustomerUuid}`, {
             state: {
               refresh: true,
               newBeneficiaryAdded: true,

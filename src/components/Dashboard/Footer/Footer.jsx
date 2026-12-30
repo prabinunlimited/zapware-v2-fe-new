@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
 import { usePartnerConfig } from "../../../hooks/usePartnerConfig";
+import { getBearerToken } from "../../../services/authService";
 
 const API_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_URL;
 
@@ -52,9 +53,17 @@ const Footer = () => {
       try {
         setLoading(true);
         const payload = { hostName };
+        const token = await getBearerToken();
+
         const res = await axios.post(
           `${API_URL}/partners/detail-by-slug`,
           payload,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+          },
         );
 
         if (res.data?.data?.name) {

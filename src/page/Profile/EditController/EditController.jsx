@@ -222,7 +222,9 @@ const FormField = ({
 
 // ===================== MAIN COMPONENT =====================
 const EditController = () => {
-    const { customerId, controllerId } = useParams(); // Get both customerId and controllerId
+    const { customerUuid: paramCustomerUuid, controllerId } = useParams();
+    const customerUuid = paramCustomerUuid ||localStorage.getItem("customer_uuid")
+      
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const isCreateMode = !controllerId;
@@ -298,7 +300,6 @@ const EditController = () => {
             }
 
             try {
-                const customerUuid = localStorage.getItem('customerUuid');
                 if (!customerUuid) {
                     throw new Error('Customer UUID not found');
                 }
@@ -399,7 +400,7 @@ const EditController = () => {
                 clearTimeout(zipDebounceTimer);
             }
         };
-    }, [customerId, controllerId, authtoken, dispatch, isCreateMode]);
+    }, [customerUuid, controllerId, authtoken, dispatch, isCreateMode]);
 
     // ===================== FETCH STATES WHEN COUNTRY CHANGES =====================
     useEffect(() => {
@@ -437,7 +438,6 @@ const EditController = () => {
         setErrors({});
 
         try {
-            const customerUuid = localStorage.getItem('customerUuid');
             const authCustomerId = localStorage.getItem('authcustomer_id');
 
             if (!customerUuid) {
@@ -537,12 +537,12 @@ const EditController = () => {
     };
 
     const handleCancel = () => {
-        navigate(`/profile/${customerId}`);
+        navigate(`/profile/${customerUuid}`);
     };
 
     const handleSuccessModalClose = () => {
         setShowSuccessModal(false);
-        navigate(`/profile/${customerId}`);
+        navigate(`/profile/${customerUuid}`);
     };
 
     // ===================== OPTIONS =====================
